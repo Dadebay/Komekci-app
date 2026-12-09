@@ -208,11 +208,17 @@ class _ClientProfileMenuRow extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.titleMaxLines,
+    this.showTrailing = true,
+    this.badgeCount = 0,
   });
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final int? titleMaxLines;
+  final bool showTrailing;
+  final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
@@ -237,28 +243,54 @@ class _ClientProfileMenuRow extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
+                maxLines: titleMaxLines,
+                overflow: titleMaxLines == null ? null : TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            // Not flexible: the title's Expanded pushes the value and chevron
-            // to the right edge, the value capped so a long one can't squeeze
-            // the title.
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 150),
-              child: Text(
-                subtitle,
-                textAlign: TextAlign.right,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12.5, color: tokens.textSecondary),
+            if (showTrailing) ...[
+              const SizedBox(width: 8),
+              if (badgeCount > 0) ...[
+                Container(
+                  key: const ValueKey('support-unread-badge'),
+                  constraints: const BoxConstraints(minWidth: 22),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.accent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    badgeCount > 99 ? '99+' : '$badgeCount',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: tokens.buttonText,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              // Keep the value capped so it cannot squeeze the title.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 150),
+                child: Text(
+                  subtitle,
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, color: tokens.textSecondary),
+                ),
               ),
-            ),
-            const SizedBox(width: 4),
-            AppIcon(Icons.chevron_right, size: 17, color: tokens.disabled),
+              const SizedBox(width: 4),
+              AppIcon(Icons.chevron_right, size: 17, color: tokens.disabled),
+            ],
           ],
         ),
       ),

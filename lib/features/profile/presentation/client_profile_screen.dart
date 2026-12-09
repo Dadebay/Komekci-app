@@ -15,12 +15,17 @@ class ClientProfile extends StatelessWidget {
     final tokens = context.appTokens;
     final theme = context.watch<ThemeProvider>().selected;
     final mastersCount = context.watch<ClientMastersProvider>().accepted.length;
+    final unreadCount = context.watch<SupportUnreadProvider>().count;
 
     final notificationPrefs =
         context.watch<AuthProvider>().me?.notificationPrefs ??
         const <String, bool>{};
     final notificationsOn =
         notificationPrefs.isEmpty || notificationPrefs.values.any((v) => v);
+    // Only a master who temporarily switched to the client mode sees this —
+    // a plain client's account never holds the master role.
+    final canSwitchToMaster =
+        context.watch<AuthProvider>().accountMode?.hasMasterRole ?? false;
     return Builder(
       builder: (context) {
         final accountRows = <Widget>[
@@ -42,6 +47,13 @@ class ClientProfile extends StatelessWidget {
               pageRoute(const ClientNotificationSettingsScreen()),
             ),
           ),
+          if (canSwitchToMaster)
+            _ClientProfileMenuRow(
+              icon: Icons.swap_horiz_outlined,
+              title: AppStrings.profileSwitchToMaster.select(language),
+              subtitle: '',
+              onTap: () => _confirmSwitchToMaster(context),
+            ),
         ];
         final appRows = <Widget>[
           _ClientProfileMenuRow(
@@ -59,9 +71,21 @@ class ClientProfile extends StatelessWidget {
         ];
         final helpRows = <Widget>[
           _ClientProfileMenuRow(
+            icon: Icons.auto_stories_outlined,
+            title: AppStrings.guideTitle.select(language),
+            subtitle: '',
+            titleMaxLines: 1,
+            showTrailing: false,
+            onTap: () => Navigator.push(
+              context,
+              pageRoute(const InstructionLibraryScreen()),
+            ),
+          ),
+          _ClientProfileMenuRow(
             icon: Icons.help_outline,
             title: AppStrings.profileSupport.select(language),
             subtitle: AppStrings.profileFaq.select(language),
+            badgeCount: unreadCount,
             onTap: () =>
                 Navigator.push(context, pageRoute(const ClientSupportScreen())),
           ),
@@ -248,6 +272,37 @@ void _showThemeSheet(BuildContext context) {
         ],
       );
     },
+  );
+}
+
+/// A master who switched to the client mode to place an order switches back
+/// to the master cabinet. No confirmation dialog: unlike leaving master
+/// mode, nothing here is lost, and the master home screen re-checks billing
+/// on its own.
+Future<void> _confirmSwitchToMaster(BuildContext context) async {
+  final toast = AppToast.of(context);
+  final language = context.read<LanguageProvider>().language;
+  final confirmed = await _showConfirmDialog(
+    context,
+    icon: Icons.swap_horiz_outlined,
+    title: AppStrings.profileSwitchToMaster.select(language),
+    message: AppStrings.profileSwitchToMasterConfirmMessage.select(language),
+    confirmLabel: AppStrings.switchModeContinue.select(language),
+    cancelLabel: AppStrings.switchModeNo.select(language),
+  );
+  if (!confirmed || !context.mounted) return;
+  final navigator = Navigator.of(context);
+  final auth = context.read<AuthProvider>();
+  try {
+    await auth.switchMode(UserRole.master);
+  } catch (error) {
+    if (!context.mounted) return;
+    toast.error(apiErrorMessage(error, language));
+    return;
+  }
+  navigator.pushAndRemoveUntil(
+    pageRoute(const MasterEntryGate()),
+    (_) => false,
   );
 }
 

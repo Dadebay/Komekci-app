@@ -15,6 +15,7 @@ class ConnectionRequestsProvider extends SessionScoped {
   List<ConnectionRequest> _requests = const [];
   bool _loading = false;
   bool _loaded = false;
+  int _revision = 0;
   ApiException? _error;
 
   /// True once a load has succeeded since sign-in.
@@ -26,6 +27,7 @@ class ConnectionRequestsProvider extends SessionScoped {
 
   @override
   void reset() {
+    _revision++;
     _requests = const [];
     _loading = false;
     _loaded = false;
@@ -47,23 +49,28 @@ class ConnectionRequestsProvider extends SessionScoped {
       notifyListeners();
     }
     var changed = !silent;
+    final revision = _revision;
     try {
       final fresh = await _repository.connectionRequests();
-      if (silent) {
-        changed =
-            !_loaded ||
-            fresh.length != _requests.length ||
-            [for (final r in fresh) r.id].toString() !=
-                [for (final r in _requests) r.id].toString();
+      // Do not restore a request from a refresh started before its answer.
+      if (revision == _revision) {
+        if (silent) {
+          changed =
+              !_loaded ||
+              fresh.length != _requests.length ||
+              [for (final r in fresh) r.id].toString() !=
+                  [for (final r in _requests) r.id].toString();
+        }
+        _requests = fresh;
+        _loaded = true;
       }
-      _requests = fresh;
-      _loaded = true;
     } on ApiException catch (e) {
       if (!silent) _error = e;
       debugPrint('Loading connection requests failed: $e');
+    } finally {
+      _loading = false;
+      if (changed) notifyListeners();
     }
-    _loading = false;
-    if (changed) notifyListeners();
   }
 
   /// Accepts the request; the client joins the master's client list.
@@ -78,6 +85,7 @@ class ConnectionRequestsProvider extends SessionScoped {
   }
 
   void _remove(int id) {
+    _revision++;
     _requests = [
       for (final r in _requests)
         if (r.id != id) r,

@@ -2,6 +2,7 @@ part of '../../../app/komekci_app.dart';
 
 class _ProfileField extends StatelessWidget {
   const _ProfileField({
+    super.key,
     required this.controller,
     required this.label,
     required this.icon,

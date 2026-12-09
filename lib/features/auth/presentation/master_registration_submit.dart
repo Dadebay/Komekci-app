@@ -11,7 +11,7 @@ extension _MasterRegistrationSubmit on _MasterRegistrationScreenState {
     required StateSetter update,
   }) async {
     if (_submitting) return;
-    if (!_complete) {
+    if (!_registered && !_complete) {
       update(() => _showErrors = true);
       return;
     }
@@ -21,7 +21,7 @@ extension _MasterRegistrationSubmit on _MasterRegistrationScreenState {
     final nickname = _text(
       _MasterRegistrationScreenState._nicknameIndex,
     ).toLowerCase().replaceFirst('@', '');
-    if (!nicknamePattern.hasMatch(nickname)) {
+    if (!_registered && !nicknamePattern.hasMatch(nickname)) {
       update(() {
         _showErrors = true;
         _serverErrors[_MasterRegistrationScreenState._nicknameIndex] =
@@ -57,20 +57,29 @@ extension _MasterRegistrationSubmit on _MasterRegistrationScreenState {
         atPrefix: true,
       ),
     );
+    late final SmsOtpChallenge? challenge;
     try {
-      final check = await authRepository.nicknameAvailable(nickname);
-      if (!check.available) {
-        if (!mounted) return;
-        update(() {
-          _submitting = false;
-          _nicknameSuggestions = check.suggestions;
-          _nicknameState = _NicknameState.taken;
-          _serverErrors[_MasterRegistrationScreenState._nicknameIndex] =
-              AppStrings.authThisNicknameIsTaken.select(language);
-        });
-        return;
+      if (!_registered) {
+        final check = await authRepository.nicknameAvailable(nickname);
+        if (!check.available) {
+          if (!mounted) return;
+          update(() {
+            _submitting = false;
+            _nicknameSuggestions = check.suggestions;
+            _nicknameState = _NicknameState.taken;
+            _serverErrors[_MasterRegistrationScreenState._nicknameIndex] =
+                AppStrings.authThisNicknameIsTaken.select(language);
+          });
+          return;
+        }
+        await auth.register(data);
+        _registered = true;
       }
-      await auth.register(data);
+      challenge = await auth.requestSmsOtp(
+        widget.phone,
+        purpose: 'register',
+        role: 'master',
+      );
     } catch (error) {
       if (!mounted) return;
       _showRegistrationError(error, language, update: update);
@@ -78,9 +87,41 @@ extension _MasterRegistrationSubmit on _MasterRegistrationScreenState {
     }
     if (!mounted) return;
     update(() => _submitting = false);
+    final serviceReminder = context.read<MasterServiceReminderScheduler>();
+    if (challenge == null) {
+      final me = auth.me!;
+      if (me.isMaster) {
+        try {
+          await serviceReminder.registered(masterId: me.id, locale: me.locale);
+        } catch (error) {
+          debugPrint('Could not schedule master service reminder: $error');
+        }
+      }
+      if (!mounted) return;
+      Navigator.of(
+        context,
+      ).pushAndRemoveUntil(pageRoute(homeForAccount(me)), (_) => false);
+      return;
+    }
     Navigator.push(
       context,
-      pageRoute(MasterOtpScreen(phone: widget.phone, registration: data)),
+      pageRoute(
+        SmsOtpScreen(
+          phone: widget.phone,
+          challenge: challenge,
+          purpose: 'register',
+          role: 'master',
+          onVerified: (me) async {
+            if (me.isMaster) {
+              await serviceReminder.registered(
+                masterId: me.id,
+                locale: me.locale,
+              );
+            }
+          },
+          nextBuilder: homeForAccount,
+        ),
+      ),
     );
   }
 

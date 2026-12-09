@@ -67,6 +67,10 @@ class _DashboardHero extends StatelessWidget {
                 ),
                 borderRadius: BorderRadius.circular(26),
               ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: const Color(0xFFBDBDBD)),
+              ),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -90,9 +94,12 @@ class _DashboardHero extends StatelessWidget {
                         _HeroChip(
                           icon: Icons.chat_bubble_outline,
                           label: AppStrings.homeContactUs.select(language),
+                          badgeCount: context
+                              .watch<SupportUnreadProvider>()
+                              .count,
                           onTap: () => Navigator.push(
                             context,
-                            pageRoute(const SupportScreen()),
+                            pageRoute(const SupportChatScreen()),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -224,10 +231,12 @@ class _HeroChip extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.badgeCount = 0,
   });
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final int badgeCount;
 
   @override
   Widget build(BuildContext context) => InkWell(
@@ -252,6 +261,34 @@ class _HeroChip extends StatelessWidget {
               color: context.appTokens.textPrimary,
             ),
           ),
+          if (badgeCount > 0) ...[
+            const SizedBox(width: 6),
+            Container(
+              key: const ValueKey('support-unread-badge'),
+              alignment: Alignment.center,
+              height: 15,
+              constraints: const BoxConstraints(minWidth: 15),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                color: context.appTokens.accent,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                badgeCount > 99 ? '99+' : '$badgeCount',
+                textAlign: TextAlign.center,
+                textHeightBehavior: const TextHeightBehavior(
+                  applyHeightToFirstAscent: false,
+                  applyHeightToLastDescent: false,
+                ),
+                style: TextStyle(
+                  color: context.appTokens.buttonText,
+                  fontSize: 9,
+                  height: 1,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     ),
@@ -304,7 +341,7 @@ class _HeroBalanceChip extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 1),
             AppIcon(
               Icons.account_balance_wallet_outlined,
               size: 15,

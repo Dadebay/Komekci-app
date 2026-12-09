@@ -7,87 +7,39 @@ class SupportScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final language = context.watch<LanguageProvider>().language;
     final tokens = context.appTokens;
-    final dark = tokens.brightness == Brightness.dark;
     final supportContact = context.watch<AppSettingsProvider>().supportContact;
     final contact = context.watch<AppSettingsProvider>().contact;
+    final unreadCount = context.watch<SupportUnreadProvider>().count;
     final contactRows = _configuredContactRows(context, contact);
     final hasContact = supportContact.isNotEmpty || contactRows.isNotEmpty;
-    final faq = [
-      for (final item in AppStrings.faq)
-        (item.question.select(language), item.answer.select(language)),
-    ];
     return Scaffold(
       backgroundColor: tokens.surface,
       appBar: CabinetAppBar(title: AppStrings.profileHelp.select(language)),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
           children: [
-            Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                color: dark ? tokens.surfaceElevated : tokens.textPrimary,
-                borderRadius: BorderRadius.circular(24),
-                border: dark ? Border.all(color: tokens.border) : null,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: tokens.accent.withValues(alpha: .2),
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: AppIcon(
-                      Icons.support_agent_outlined,
-                      color: tokens.accent,
-                      size: 25,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    AppStrings.cabinetHowCanWeHelp.select(language),
-                    style: TextStyle(
-                      color: dark ? tokens.textPrimary : tokens.surface,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      height: 1.15,
-                    ),
-                  ),
-                  const SizedBox(height: 9),
-                  Text(
-                    AppStrings.cabinetFindAnAnswerOrReach.select(language),
-                    style: TextStyle(
-                      color: dark
-                          ? tokens.textSecondary
-                          : tokens.surface.withValues(alpha: .72),
-                      fontSize: 13,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
+            _ContactRow(
+              icon: Icons.auto_stories_outlined,
+              featured: true,
+              title: AppStrings.guideTitle.select(language),
+              value: '',
+              titleMaxLines: 1,
+              showTrailing: false,
+              onTap: () => Navigator.push(
+                context,
+                pageRoute(const InstructionLibraryScreen()),
               ),
             ),
-            const SizedBox(height: 28),
-            Text(
-              AppStrings.profileGetInTouch.select(language),
-              style: TextStyle(
-                color: tokens.textPrimary,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
+            const SizedBox(height: 10),
+            _ContactRow(
+              icon: Icons.chat_bubble_outline,
+              title: AppStrings.cabinetContactSupport.select(language),
+              value: supportContact,
+              badgeCount: unreadCount,
+              onTap: () =>
+                  Navigator.push(context, pageRoute(const SupportChatScreen())),
             ),
-            const SizedBox(height: 12),
-            if (supportContact.isNotEmpty)
-              _ContactRow(
-                icon: Icons.chat_bubble_outline,
-                title: AppStrings.cabinetContactSupport.select(language),
-                value: supportContact,
-                onTap: () => _openSupportContact(supportContact),
-              ),
             ...contactRows,
             if (!hasContact)
               Container(
@@ -116,17 +68,6 @@ class SupportScreen extends StatelessWidget {
                   ],
                 ),
               ),
-            const SizedBox(height: 28),
-            Text(
-              AppStrings.cabinetFrequentlyAskedQuestions.select(language),
-              style: TextStyle(
-                color: tokens.textPrimary,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 12),
-            ...faq.map((item) => _FaqTile(question: item.$1, answer: item.$2)),
             const SizedBox(height: 18),
             _ContactRow(
               icon: Icons.info_outline,

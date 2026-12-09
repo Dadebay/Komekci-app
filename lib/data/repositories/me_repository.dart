@@ -11,6 +11,53 @@ class MeRepository {
   Future<Me> me() async =>
       Me.fromJson(asMap(unwrapData(await _api.get('/me'))));
 
+  /// `GET /v1/me` — roles held by the account, the active mode and whether
+  /// there is a second role to switch into.
+  Future<AccountMode> accountMode() async =>
+      AccountMode.fromJson(asMap(unwrapData(await _api.get('/v1/me'))));
+
+  /// `POST /v1/me/switch-mode` — flips the active mode between `client` and
+  /// `master` on the same account and token. Throws [ApiException] (403) if
+  /// the account doesn't hold [mode] yet; call [activateMaster] first.
+  /// The caller still needs a fresh `GET /me` (and usually `accountMode()`)
+  /// afterward to pick up the new role-specific fields.
+  Future<AccountMode> switchMode(String mode) async => AccountMode.fromJson(
+    asMap(
+      unwrapData(await _api.post('/v1/me/switch-mode', json: {'mode': mode})),
+    ),
+  );
+
+  /// `POST /v1/me/activate-master` — grants the master role to a
+  /// client-only account without creating a second account or changing the
+  /// active mode. [address], [description] and [bannerPath] are required
+  /// only the first time (no master profile yet); a repeat call keeps what
+  /// was already saved.
+  Future<AccountMode> activateMaster({
+    String? address,
+    String? description,
+    String? bannerPath,
+    String? instagramUrl,
+    String? tiktokUrl,
+    List<String> otherLinks = const [],
+  }) async {
+    final body = await _api.request(
+      'POST',
+      '/v1/me/activate-master',
+      multipart: MultipartBody(
+        fields: [
+          if (address != null) MapEntry('address', address),
+          if (description != null) MapEntry('description', description),
+          if (instagramUrl != null) MapEntry('instagram_url', instagramUrl),
+          if (tiktokUrl != null) MapEntry('tiktok_url', tiktokUrl),
+          for (final link in otherLinks)
+            if (link.trim().isNotEmpty) MapEntry('other_links[]', link.trim()),
+        ],
+        files: [if (bannerPath != null) UploadFile('banner', bannerPath)],
+      ),
+    );
+    return AccountMode.fromJson(asMap(unwrapData(body)));
+  }
+
   /// Any subset of fields. A [photoPath] switches the call to multipart.
   Future<Me> updateMe({
     String? name,

@@ -117,6 +117,9 @@ class AppIcon extends StatelessWidget {
       Icons.hourglass_top_outlined ||
       Icons.hourglass_top_rounded => HugeIcons.strokeRoundedHourglass,
       Icons.auto_awesome_outlined => HugeIcons.strokeRoundedSparkles,
+      Icons.auto_stories_outlined => HugeIcons.strokeRoundedBookOpen01,
+      Icons.mail_outline => HugeIcons.strokeRoundedMail01,
+      Icons.forum_outlined => HugeIcons.strokeRoundedMessage02,
       Icons.format_list_numbered =>
         HugeIcons.strokeRoundedLeftToRightListNumber,
       _ => HugeIcons.strokeRoundedCircle,

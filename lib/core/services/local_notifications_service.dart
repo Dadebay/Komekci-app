@@ -8,11 +8,17 @@ class LocalNotificationsService {
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void>? _initializing;
   void Function(String payload)? onNotificationTap;
+
+  /// A channel's sound is fixed once Android creates it, so changing the
+  /// sound needs a new id. Also named in AndroidManifest.xml for FCM.
+  static const _channelId = 'komekci_alerts';
+  static const _sound = RawResourceAndroidNotificationSound('komekci_alert');
   static const _channel = AndroidNotificationChannel(
-    'komekci_appointments',
+    _channelId,
     'Appointment notifications',
     description: 'Booking, reminder and waitlist notifications',
     importance: Importance.high,
+    sound: _sound,
   );
   static const _masterSetupChannel = AndroidNotificationChannel(
     'komekci_master_setup',
@@ -49,6 +55,12 @@ class LocalNotificationsService {
           AndroidFlutterLocalNotificationsPlugin
         >()
         ?.createNotificationChannel(_masterSetupChannel);
+    // The silent-prone predecessor of [_channel]; drop it from system settings.
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.deleteNotificationChannel('komekci_appointments');
   }
 
   Future<String?> notificationLaunchPayload() async {
@@ -65,9 +77,10 @@ class LocalNotificationsService {
         body,
         const NotificationDetails(
           android: AndroidNotificationDetails(
-            'komekci_appointments',
+            _channelId,
             'Appointment notifications',
             channelDescription: 'Booking, reminder and waitlist notifications',
+            sound: _sound,
             icon: 'komekci_notification_icon',
             importance: Importance.high,
             priority: Priority.high,
@@ -177,9 +190,10 @@ class LocalNotificationsService {
       when,
       const NotificationDetails(
         android: AndroidNotificationDetails(
-          'komekci_appointments',
+          _channelId,
           'Appointment notifications',
           channelDescription: 'Booking, reminder and waitlist notifications',
+          sound: _sound,
           icon: 'komekci_notification_icon',
           importance: Importance.high,
           priority: Priority.high,

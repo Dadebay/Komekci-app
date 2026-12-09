@@ -22,6 +22,195 @@ class AppTranslation {
 }
 
 abstract final class AppStrings {
+  // Public photo and video instructions
+  static const guideTitle = AppTranslation(
+    tk: 'Ulanmak boýunça düşündiriş',
+    ru: 'Инструкции',
+    en: 'Guides',
+  );
+  static const guideSubtitle = AppTranslation(
+    tk: 'Goşundyny ulanmagy öwreniň',
+    ru: 'Узнайте, как пользоваться приложением',
+    en: 'Learn how to use the app',
+  );
+  static const guideVideos = AppTranslation(
+    tk: 'Wideo düşündiriş',
+    ru: 'Видеоинструкции',
+    en: 'Video guides',
+  );
+  static const guidePhotos = AppTranslation(
+    tk: 'Suratly düşündiriş',
+    ru: 'Фотоинструкции',
+    en: 'Photo guides',
+  );
+  static const guideEmpty = AppTranslation(
+    tk: 'Häzirlikçe düşündiriş ýok',
+    ru: 'Пока нет инструкций',
+    en: 'No guides yet',
+  );
+  static const guideStep = AppTranslation(tk: 'Ädim', ru: 'Шаг', en: 'Step');
+  static const guidePrevious = AppTranslation(
+    tk: 'Yza',
+    ru: 'Назад',
+    en: 'Previous',
+  );
+  static const guideNext = AppTranslation(
+    tk: 'Indiki',
+    ru: 'Далее',
+    en: 'Next',
+  );
+  static const guideWatch = AppTranslation(
+    tk: 'Wideo seret',
+    ru: 'Смотреть видео',
+    en: 'Watch video',
+  );
+  static const guideLoadError = AppTranslation(
+    tk: 'Düşündirişi ýükläp bolmady',
+    ru: 'Не удалось загрузить инструкции',
+    en: 'Could not load guides',
+  );
+  // Support chat
+  static const chatTitle = AppTranslation(
+    tk: 'Goldaw',
+    ru: 'Поддержка',
+    en: 'Support',
+  );
+  static const chatOnline = AppTranslation(
+    tk: 'Onlaýn',
+    ru: 'В сети',
+    en: 'Online',
+  );
+  static const chatOffline = AppTranslation(
+    tk: 'Ýakyn wagtda jogap bereris',
+    ru: 'Ответим в ближайшее время',
+    en: 'We will reply soon',
+  );
+  static const chatWelcome = AppTranslation(
+    tk: 'Size nähili kömek edip bileris?',
+    ru: 'Чем мы можем помочь?',
+    en: 'How can we help?',
+  );
+  static const chatWelcomeDetail = AppTranslation(
+    tk: 'Soragyňyzy ýazyň. Goldaw toparymyz size jogap berer.',
+    ru: 'Напишите свой вопрос. Наша команда поддержки ответит вам.',
+    en: 'Send us a message and our support team will reply.',
+  );
+  static const chatHint = AppTranslation(
+    tk: 'Habar ýazyň…',
+    ru: 'Напишите сообщение…',
+    en: 'Write a message…',
+  );
+  static const chatSend = AppTranslation(
+    tk: 'Iber',
+    ru: 'Отправить',
+    en: 'Send',
+  );
+  static const chatAttach = AppTranslation(
+    tk: 'Faýl goş',
+    ru: 'Прикрепить файл',
+    en: 'Attach a file',
+  );
+  static const chatPhoto = AppTranslation(tk: 'Surat', ru: 'Фото', en: 'Photo');
+  static const chatVideo = AppTranslation(
+    tk: 'Wideo',
+    ru: 'Видео',
+    en: 'Video',
+  );
+  static const chatDocument = AppTranslation(
+    tk: 'PDF resminama',
+    ru: 'Документ PDF',
+    en: 'PDF document',
+  );
+  static const chatReply = AppTranslation(
+    tk: 'Jogap ber',
+    ru: 'Ответить',
+    en: 'Reply',
+  );
+  static const chatEdit = AppTranslation(
+    tk: 'Üýtget',
+    ru: 'Изменить',
+    en: 'Edit',
+  );
+  static const chatDelete = AppTranslation(
+    tk: 'Poz',
+    ru: 'Удалить',
+    en: 'Delete',
+  );
+  static const chatDeleted = AppTranslation(
+    tk: 'Habar pozuldy',
+    ru: 'Сообщение удалено',
+    en: 'Message deleted',
+  );
+  static const chatEdited = AppTranslation(
+    tk: 'üýtgedildi',
+    ru: 'изменено',
+    en: 'edited',
+  );
+  static const chatTyping = AppTranslation(
+    tk: 'Goldaw ýazýar…',
+    ru: 'Поддержка печатает…',
+    en: 'Support is typing…',
+  );
+  static const chatRetry = AppTranslation(
+    tk: 'Täzeden synanyş',
+    ru: 'Повторить',
+    en: 'Retry',
+  );
+  static const chatLoadError = AppTranslation(
+    tk: 'Söhbeti açyp bolmady',
+    ru: 'Не удалось открыть чат',
+    en: 'Could not open chat',
+  );
+  static const chatFailed = AppTranslation(
+    tk: 'Habar iberilmedi',
+    ru: 'Сообщение не отправлено',
+    en: 'Message was not sent',
+  );
+  static const chatTooLarge = AppTranslation(
+    tk: 'Faýlyň ölçegi çäkden geçýär',
+    ru: 'Файл превышает допустимый размер',
+    en: 'File exceeds the size limit',
+  );
+  static const chatVideoTooLong = AppTranslation(
+    tk: 'Wideo 5 minutdan uzyn bolmaly däl',
+    ru: 'Видео не должно быть длиннее 5 минут',
+    en: 'Video must be 5 minutes or shorter',
+  );
+  static const chatMediaError = AppTranslation(
+    tk: 'Faýly açyp bolmady',
+    ru: 'Не удалось открыть файл',
+    en: 'Could not open file',
+  );
+  static const chatVoiceError = AppTranslation(
+    tk: 'Ses habaryny goýberip bolmady',
+    ru: 'Не удалось воспроизвести голосовое сообщение',
+    en: 'Could not play voice message',
+  );
+  static const chatClose = AppTranslation(
+    tk: 'Ýap',
+    ru: 'Закрыть',
+    en: 'Close',
+  );
+  static const chatSave = AppTranslation(
+    tk: 'Ýatda sakla',
+    ru: 'Сохранить',
+    en: 'Save',
+  );
+  static const chatCancel = AppTranslation(
+    tk: 'Ýatyr',
+    ru: 'Отмена',
+    en: 'Cancel',
+  );
+  static const chatRecording = AppTranslation(
+    tk: 'Ses habary',
+    ru: 'Голосовое сообщение',
+    en: 'Voice message',
+  );
+  static const chatLoadingMore = AppTranslation(
+    tk: 'Öňki habarlar ýüklenýär…',
+    ru: 'Загружаем ранние сообщения…',
+    en: 'Loading earlier messages…',
+  );
   static const weekdaysShortTk = ['Du', 'Si', 'Ça', 'Pe', 'An', 'Şe', 'Ýe'];
   static const weekdaysShortRu = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
   static const weekdaysShortEn = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
@@ -807,9 +996,9 @@ abstract final class AppStrings {
 
   // features/auth/presentation/connect_master_flow.dart
   static const authCheckThatTheNicknameOr = AppTranslation(
-    tk: 'Lakamy ýa-da telefon belgisini doly we dogry ýazandygyňyzy barlaň. Gözleg takyk deňleşdirme bilen işleýär.',
-    ru: 'Проверьте, что никнейм или номер введены полностью и без ошибок. Поиск работает по точному совпадению.',
-    en: 'Check that the nickname or number is complete and correct. Search only matches exactly.',
+    tk: 'Adyň, lakamyň ýa-da telefon belgisiniň ýazylan bölegini barlaň.',
+    ru: 'Проверьте введённую часть имени, никнейма или номера телефона.',
+    en: 'Check the name, nickname or phone digits you entered.',
   );
 
   // features/auth/presentation/master_phone_payment_dialog.dart
@@ -979,9 +1168,9 @@ abstract final class AppStrings {
 
   // features/auth/presentation/connect_master_flow.dart
   static const authEnterYourMasterSNickname = AppTranslation(
-    tk: 'Masteriň lakamyny ýa-da telefon belgisini giriziň',
-    ru: 'Введите никнейм или номер телефона мастера',
-    en: "Enter your master's nickname or phone number",
+    tk: 'Masteriň adynyň, lakamynyň ýa-da telefon belgisiniň başyny ýazyň',
+    ru: 'Начните вводить имя, никнейм или телефон мастера',
+    en: "Start typing your master's name, nickname or phone number",
   );
 
   // features/auth/presentation/master_registration_screen.dart
@@ -1015,8 +1204,8 @@ abstract final class AppStrings {
   // features/auth/presentation/master_subscription_payment_widgets.dart
   static AppTranslation authFreeMonthIsActiveDays(Object? p0) => AppTranslation(
     tk: 'Mugt aý işjeň: $p0 gün galdy. Soň abuna üçin balansyňyzy dolduryň.',
-    ru: 'Бесплатный месяц активен: осталось $p0 дн. Затем пополните баланс для подписки.',
-    en: 'Free month is active: $p0 days left. Afterwards top up your balance to continue.',
+    ru: 'Бесплатный месяц активен: ${_ruDaysLeft(p0)}. Затем пополните баланс для подписки.',
+    en: 'Free month is active: ${_enDays(p0)} remaining. Afterwards top up your balance to continue.',
   );
 
   // features/auth/presentation/master_phone_payment_dialog.dart
@@ -1194,9 +1383,9 @@ abstract final class AppStrings {
 
   // features/auth/presentation/connect_master_flow.dart
   static const authNicknameOr993Phone = AppTranslation(
-    tk: '@lakam ýa-da +993 telefon',
-    ru: '@никнейм или телефон +993',
-    en: '@nickname or +993 phone',
+    tk: 'Ady, @lakam ýa-da telefon',
+    ru: 'Имя, @ник или телефон',
+    en: 'Name, @nickname or phone',
   );
 
   // features/auth/presentation/connect_master_flow.dart
@@ -1404,11 +1593,10 @@ abstract final class AppStrings {
     Object? p0,
     Object? p1,
     Object? p2,
-    Object? p3,
   ) => AppTranslation(
-    tk: 'Bu belgä bir geçirimde $p0 $p1 iberiň (iň az $p2 $p1). SMS programmasy açyldy: "$p3" belgisine ugradyň.',
-    ru: 'Переведите на этот номер $p0 $p1 одним переводом (минимум $p2 $p1). Откроется SMS на номер "$p3" — отправьте его.',
-    en: 'Send $p0 $p1 to this number in a single transfer (minimum $p2 $p1). The SMS to "$p3" opens pre-filled — just send it.',
+    tk: 'Bu belgä bir geçirimde $p0 $p1 iberiň. Iň az geçirim möçberi — $p2 $p1. Geçirilen ähli pul balansyňyza goşular.',
+    ru: 'Переведите $p0 $p1 на этот номер одним переводом. Минимальная сумма перевода — $p2 $p1. Вся переведённая сумма поступит на ваш баланс.',
+    en: 'Send $p0 $p1 to this number in a single transfer. The minimum transfer is $p2 $p1. The whole amount will be added to your balance.',
   );
 
   // features/auth/presentation/master_registration_screen.dart
@@ -1583,6 +1771,32 @@ abstract final class AppStrings {
     en: 'Waiting for confirmation',
   );
 
+  static const authRequestAccepted = AppTranslation(
+    tk: 'Haýyş kabul edildi',
+    ru: 'Запрос принят',
+    en: 'Request accepted',
+  );
+  static const authRequestAcceptedDetail = AppTranslation(
+    tk: 'Master haýyşyňyzy kabul etdi. Indi hyzmatlary we boş wagtlary görüp bilersiňiz.',
+    ru: 'Мастер принял ваш запрос. Теперь вы можете просматривать услуги и свободное время.',
+    en: 'Your master accepted your request. You can now view services and available times.',
+  );
+  static AppTranslation authMasterAcceptedYou(Object? name) => AppTranslation(
+    tk: '$name sizi kabul etdi.',
+    ru: '$name принял ваш запрос.',
+    en: '$name accepted your request.',
+  );
+  static const authRequestDeclined = AppTranslation(
+    tk: 'Haýyş ret edildi',
+    ru: 'Запрос отклонён',
+    en: 'Request declined',
+  );
+  static const authRequestDeclinedDetail = AppTranslation(
+    tk: 'Master haýyşyňyzy ret etdi. Başga mastere haýyş iberip bilersiňiz.',
+    ru: 'Мастер отклонил ваш запрос. Вы можете отправить запрос другому мастеру.',
+    en: 'Your master declined your request. You can send a request to another master.',
+  );
+
   // features/auth/presentation/sms_otp_screen.dart
   static AppTranslation authWaitingForSms(Object? p0) => AppTranslation(
     tk: 'SMS garaşylýar · $p0',
@@ -1605,17 +1819,17 @@ abstract final class AppStrings {
   );
 
   // features/auth/presentation/client_registration_screen.dart
-  static const authWeLlTextACode = AppTranslation(
-    tk: 'Telefon belgiňize SMS kody iberiler.',
-    ru: 'На ваш номер придёт SMS с кодом.',
-    en: "We'll text a code to your number.",
+  static const authYouWillSendTheCode = AppTranslation(
+    tk: 'Tassyklamak üçin kody özüňiz SMS arkaly iberersiňiz.',
+    ru: 'Для подтверждения вы сами отправите код по SMS.',
+    en: "To verify your number, you'll send the code by SMS.",
   );
 
   // features/auth/presentation/master_phone_screen.dart
-  static const authWeLlTextAVerification = AppTranslation(
-    tk: 'Profiliňizi dolduranyňyzdan soň şu belgä tassyklama kody iberiler.',
-    ru: 'После заполнения профиля на этот номер придёт код подтверждения.',
-    en: "We'll text a verification code to this number once your profile is filled in.",
+  static const authYouWillSendVerificationSms = AppTranslation(
+    tk: 'Profiliňizi dolduranyňyzdan soň tassyklama koduny özüňiz SMS arkaly iberersiňiz.',
+    ru: 'После заполнения профиля вы сами отправите код подтверждения по SMS.',
+    en: "After completing your profile, you'll send the verification code by SMS.",
   );
 
   // features/auth/presentation/otp_screen.dart
@@ -1633,12 +1847,14 @@ abstract final class AppStrings {
   );
 
   // features/auth/presentation/master_phone_payment_dialog.dart
-  static AppTranslation authWillBeDeductedFromYour(Object? p0, Object? p1) =>
-      AppTranslation(
-        tk: 'SIM kartyňyzyň balansyndan $p0 $p1 tutulýar.',
-        ru: 'С баланса SIM-карты спишется $p0 $p1.',
-        en: '$p0 $p1 will be deducted from your SIM card balance.',
-      );
+  static AppTranslation authWillBeDeductedFromYour(
+    Object? p0,
+    Object? p1,
+  ) => AppTranslation(
+    tk: 'SIM kartyňyzyň balansyndan $p0 $p1 tutular. Pul programmanyň balansyna geçer.',
+    ru: 'С баланса вашей SIM-карты будет списано $p0 $p1. Деньги поступят на баланс приложения.',
+    en: '$p0 $p1 will be deducted from your SIM card balance. The money will be added to your app balance.',
+  );
 
   // features/auth/presentation/connect_master_not_found_note.dart
   static AppTranslation authWillBeNotifiedAboutYour(Object? p0) =>
@@ -2221,6 +2437,18 @@ abstract final class AppStrings {
   );
 
   // features/cabinet/presentation/cabinet_profile_screen.dart
+  static const cabinetAdjustBanner = AppTranslation(
+    tk: 'Banneri sazla',
+    ru: 'Настроить баннер',
+    en: 'Adjust banner',
+  );
+
+  static const cabinetAdjustBannerHint = AppTranslation(
+    tk: 'Suraty süýşüriň we ululygyny üýtgediň. Çarçuwadaky bölegi görkeziler.',
+    ru: 'Двигайте и масштабируйте фото. Будет показана часть внутри рамки.',
+    en: 'Drag and zoom the photo. The part inside the frame will be shown.',
+  );
+
   static const cabinetChangeBanner = AppTranslation(
     tk: 'Banneri üýtget',
     ru: 'Изменить баннер',
@@ -2388,9 +2616,25 @@ abstract final class AppStrings {
   // features/cabinet/presentation/cabinet_home_subscription_card.dart
   static AppTranslation cabinetDaysLeft(Object? p0) => AppTranslation(
     tk: '$p0 gün galdy',
-    ru: 'Осталось $p0 дн.',
-    en: '$p0 days left',
+    ru: _capitalized(_ruDaysLeft(p0)),
+    en: '${_enDays(p0)} remaining',
   );
+
+  /// Russian agrees both words with the number: остался 31 день,
+  /// осталось 32 дня, осталось 35 дней.
+  static String _ruDaysLeft(Object? count) {
+    final n = int.tryParse('$count') ?? 0;
+    final one = n % 10 == 1 && n % 100 != 11;
+    final few = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);
+    if (one) return 'остался $count день';
+    return 'осталось $count ${few ? 'дня' : 'дней'}';
+  }
+
+  static String _enDays(Object? count) =>
+      '$count ${'$count' == '1' ? 'day' : 'days'}';
+
+  static String _capitalized(String text) =>
+      text[0].toUpperCase() + text.substring(1);
 
   // features/cabinet/presentation/cabinet_send_message_channels.dart
   static const cabinetDeliveryMethod = AppTranslation(
@@ -2962,9 +3206,9 @@ abstract final class AppStrings {
 
   // features/cabinet/presentation/cabinet_home_subscription_card.dart
   static const cabinetTapForSubscriptionDetails = AppTranslation(
-    tk: 'Abuna maglumatlary üçin basyň',
-    ru: 'Нажмите для сведений о подписке',
-    en: 'Tap for subscription details',
+    tk: 'Abuna maglumatlaryny görmek üçin basyň',
+    ru: 'Подробнее о подписке',
+    en: 'Tap to view subscription details',
   );
 
   // features/cabinet/presentation/cabinet_send_message_screen.dart
@@ -2985,7 +3229,7 @@ abstract final class AppStrings {
   static AppTranslation cabinetThenMonth(Object? p0, Object? p1) =>
       AppTranslation(
         tk: 'Soňra $p0 $p1 / aý',
-        ru: 'Затем $p0 $p1 / мес.',
+        ru: 'Затем $p0 $p1 в месяц.',
         en: 'Then $p0 $p1 / month',
       );
 
@@ -3246,7 +3490,7 @@ abstract final class AppStrings {
 
   // core/localization/language_provider.dart
   static const coreChooseYourRole = AppTranslation(
-    tk: 'Roluňyzy saýlaň',
+    tk: 'Ugruňyzy saýlaň',
     ru: 'Выберите свою роль',
     en: 'Choose your role',
   );
@@ -3291,9 +3535,9 @@ abstract final class AppStrings {
 
   // features/customers/presentation/customer_form_screen.dart
   static const customersANewCustomerIsAdded = AppTranslation(
-    tk: 'Täze müşderi ýazgy bilen goşulýar.',
-    ru: 'Новый клиент добавляется вместе с записью.',
-    en: 'A new customer is added with a booking.',
+    tk: 'Ýazgy döredeniňizde täze müşderi goşular.',
+    ru: 'Новый клиент добавится, когда вы создадите запись.',
+    en: 'A new customer will be added when you create a booking.',
   );
 
   // features/customers/presentation/customer_form_screen.dart
@@ -3600,9 +3844,9 @@ abstract final class AppStrings {
 
   // features/home/presentation/home_shells.dart
   static const homeAddCustomer = AppTranslation(
-    tk: 'Müşderi goşmak',
-    ru: 'Добавить клиента',
-    en: 'Add customer',
+    tk: 'Goşmak',
+    ru: 'Добавить',
+    en: 'Add',
   );
 
   // features/home/presentation/client_bookings_filter_sheet.dart
@@ -4125,6 +4369,58 @@ abstract final class AppStrings {
     tk: 'Ýap',
     ru: 'Закрыть',
     en: 'Close',
+  );
+
+  // features/appointments/presentation/earlier_slot_offer_screen.dart
+  static const earlierSlotTitle = AppTranslation(
+    tk: 'Has ir wagt boşady',
+    ru: 'Освободилось более раннее время',
+    en: 'An earlier time is available',
+  );
+  static const earlierSlotQuestion = AppTranslation(
+    tk: 'Has ir wagt boşady. Kabulynyz yzy süýşürmek isleýärsiňizmi?',
+    ru: 'Освободилось более раннее время. Хотите перенести запись?',
+    en: 'An earlier time slot has become available. Would you like to move your booking?',
+  );
+  static const earlierSlotNewTime = AppTranslation(
+    tk: 'Täze wagt',
+    ru: 'Новое время',
+    en: 'New time',
+  );
+  static const earlierSlotCurrentTime = AppTranslation(
+    tk: 'Häzirki ýazgy',
+    ru: 'Текущая запись',
+    en: 'Current booking',
+  );
+  static const earlierSlotMove = AppTranslation(
+    tk: 'Ýazgyny süýşür',
+    ru: 'Перенести запись',
+    en: 'Move my booking',
+  );
+  static const earlierSlotKeep = AppTranslation(
+    tk: 'Öz wagtymy galdyr',
+    ru: 'Оставить как есть',
+    en: 'Keep my booking',
+  );
+  static const earlierSlotMoved = AppTranslation(
+    tk: 'Ýazgyňyz täze wagta süýşürildi.',
+    ru: 'Запись перенесена на новое время.',
+    en: 'Your booking was moved to the new time.',
+  );
+  static const earlierSlotKept = AppTranslation(
+    tk: 'Ýazgyňyz öňki wagtynda galdy.',
+    ru: 'Запись осталась на прежнее время.',
+    en: 'Your booking stays at its original time.',
+  );
+  static const earlierSlotExpired = AppTranslation(
+    tk: 'Bu teklibiň wagty geçdi ýa-da ol wagt eýýäm alyndy.',
+    ru: 'Предложение истекло или это время уже занято.',
+    en: 'This offer has expired or the slot has been taken.',
+  );
+  static AppTranslation earlierSlotExpiresIn(Object? p0) => AppTranslation(
+    tk: '$p0 min içinde möhleti geçer',
+    ru: 'Предложение действует ещё $p0 мин.',
+    en: 'Offer expires in $p0 min',
   );
 
   // features/notifications/presentation/notification_screens.dart
@@ -4902,9 +5198,9 @@ abstract final class AppStrings {
 
   // features/requests/presentation/connection_requests_screen.dart
   static const requestsConnectionRequests = AppTranslation(
-    tk: 'Baglanyşyk haýyşlary',
-    ru: 'Запросы на связь',
-    en: 'Connection requests',
+    tk: 'Birikme haýyşlary',
+    ru: 'Запросы на добавление',
+    en: 'Add requests',
   );
 
   // features/requests/presentation/new_connection_request_dialog.dart
@@ -4937,9 +5233,9 @@ abstract final class AppStrings {
 
   // features/requests/presentation/new_connection_request_dialog.dart
   static const requestsNewConnectionRequest = AppTranslation(
-    tk: 'Täze baglanyşyk haýyşy',
-    ru: 'Новый запрос на связь',
-    en: 'New connection request',
+    tk: 'Täze birikme haýyşy',
+    ru: 'Новый запрос на добавление',
+    en: 'New add request',
   );
 
   // features/requests/presentation/connection_requests_screen.dart
@@ -5940,4 +6236,41 @@ abstract final class AppStrings {
         ru: 'Слишком часто. Повторите через $p0 сек.',
         en: 'Too many attempts. Try again in $p0 s.',
       );
+
+  // features/cabinet/presentation/cabinet_home_screen.dart — master switches
+  // to the client mode to place an order as a customer.
+  static const cabinetBecomeClient = AppTranslation(
+    tk: 'Ulanyjy bolmak',
+    ru: 'Стать пользователем',
+    en: 'Become a user',
+  );
+  static const cabinetSwitchToClientConfirmTitle = AppTranslation(
+    tk: 'Ulanyjy bolmak',
+    ru: 'Стать пользователем',
+    en: 'Become a user',
+  );
+  static const cabinetSwitchToClientConfirmMessage = AppTranslation(
+    tk: 'Beýleki Masterleri gözläp, olaryň hyzmatlary bilen tanyşyp we ýazgy alyp bilersiňiz. Islän wagtyňyz Master hökmünde öz sahypaňyza dolanyp bilersiňiz.',
+    ru: 'Вы сможете искать других мастеров, знакомиться с их услугами и записываться к ним. В любой момент можно вернуться на свою страницу мастера.',
+    en: 'You can look for other masters, see their services and book them. You can return to your master page at any time.',
+  );
+
+  // features/profile/presentation/client_profile_screen.dart — a master who
+  // temporarily switched to the client mode switches back.
+  static const profileSwitchToMaster = AppTranslation(
+    tk: 'Master bolmak',
+    ru: 'Стать мастером',
+    en: 'Become a master',
+  );
+  static const profileSwitchToMasterConfirmMessage = AppTranslation(
+    tk: 'Öz hyzmatlaryňyzy, iş wagtyňyzy we müşderileriňiziň ýazgylaryny dolandyryp bilersiňiz. Islän wagtyňyz Ulanyjy bölümine dolanyp bilersiňiz.',
+    ru: 'Вы сможете управлять своими услугами, рабочим временем и записями клиентов. В любой момент можно вернуться в раздел пользователя.',
+    en: 'You can manage your services, working hours and customer bookings. You can return to the user section at any time.',
+  );
+  static const switchModeNo = AppTranslation(tk: 'Ýok', ru: 'Нет', en: 'No');
+  static const switchModeContinue = AppTranslation(
+    tk: 'Hawa, dowam et',
+    ru: 'Да, продолжить',
+    en: 'Yes, continue',
+  );
 }

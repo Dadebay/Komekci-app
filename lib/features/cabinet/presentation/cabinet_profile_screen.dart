@@ -108,7 +108,11 @@ class _CabinetProfileScreenState extends State<CabinetProfileScreen> {
       context,
       language: context.read<LanguageProvider>().language,
     );
-    if (picked != null && mounted) setState(() => _banner = picked);
+    if (picked == null || !mounted) return;
+    // Let the master choose which part of the photo (top, bottom, zoom) the
+    // banner shows. Backing out keeps the previous banner untouched.
+    final adjusted = await cropBanner(context, picked);
+    if (adjusted != null && mounted) setState(() => _banner = adjusted);
   }
 
   Future<void> _save() async {

@@ -1,7 +1,7 @@
 part of '../../../app/komekci_app.dart';
 
 /// Step 1 of master sign-up. The number is only carried forward here; the
-/// account is created (and the SMS sent) after the profile step.
+/// account is created after the profile step, then the user sends an SMS.
 class MasterPhoneScreen extends StatefulWidget {
   const MasterPhoneScreen({super.key});
 
@@ -85,7 +85,7 @@ class _MasterPhoneScreenState extends State<MasterPhoneScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                AppStrings.authWeLlTextAVerification.select(language),
+                AppStrings.authYouWillSendVerificationSms.select(language),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: tokens.textSecondary,

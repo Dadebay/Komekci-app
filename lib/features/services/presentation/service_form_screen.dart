@@ -37,6 +37,10 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
     text: _customDuration ? '${widget.service!.minutes}' : '',
   );
   File? _photo;
+  final _photoKey = GlobalKey();
+  final _nameKey = GlobalKey();
+  final _priceKey = GlobalKey();
+  final _durationKey = GlobalKey();
   bool _showErrors = false;
   bool _saving = false;
   String? _error;
@@ -67,6 +71,25 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
     if (_saving) return;
     if (!_complete) {
       setState(() => _showErrors = true);
+      // Bring the first invalid field into view; the save bar is pinned, so
+      // the user would otherwise never see which field is wrong.
+      final target = !_hasImage
+          ? _photoKey
+          : !_nameOk
+          ? _nameKey
+          : !_priceOk
+          ? _priceKey
+          : _durationKey;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = target.currentContext;
+        if (ctx == null) return;
+        Scrollable.ensureVisible(
+          ctx,
+          alignment: .15,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      });
       return;
     }
     FocusScope.of(context).unfocus();
@@ -162,6 +185,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                 children: [
                   _ServicePhotoBox(
+                    key: _photoKey,
                     file: _photo,
                     existing: widget.service,
                     invalid: _showErrors && !_hasImage,
@@ -180,6 +204,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
                     backgroundColor: tokens.surface,
                     children: [
                       _ProfileField(
+                        key: _nameKey,
                         controller: _nameController,
                         label: AppStrings.servicesServiceName.select(language),
                         icon: Icons.content_cut,
@@ -215,6 +240,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
                     backgroundColor: tokens.surface,
                     children: [
                       _ProfileField(
+                        key: _priceKey,
                         controller: _priceController,
                         label: AppStrings.servicesPrice.select(language),
                         icon: Icons.payments_outlined,
@@ -237,6 +263,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
                         onChanged: (_) => setState(() {}),
                       ),
                       _DurationPicker(
+                        key: _durationKey,
                         label: AppStrings.servicesDurationMin.select(language),
                         otherLabel: AppStrings.servicesOther.select(language),
                         customFieldLabel: AppStrings.servicesCustomDurationMin

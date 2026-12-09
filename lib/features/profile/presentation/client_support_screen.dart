@@ -97,6 +97,7 @@ class ClientSupportScreen extends StatelessWidget {
     final tokens = context.appTokens;
     final supportContact = context.watch<AppSettingsProvider>().supportContact;
     final contact = context.watch<AppSettingsProvider>().contact;
+    final unreadCount = context.watch<SupportUnreadProvider>().count;
 
     final faqs = <(String, String)>[
       (
@@ -125,6 +126,24 @@ class ClientSupportScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
+            _ContactRow(
+              icon: Icons.chat_bubble_outline,
+              title: AppStrings.cabinetContactSupport.select(language),
+              value: '',
+              badgeCount: unreadCount,
+              onTap: () =>
+                  Navigator.push(context, pageRoute(const SupportChatScreen())),
+            ),
+            _ContactRow(
+              icon: Icons.auto_stories_outlined,
+              title: AppStrings.guideTitle.select(language),
+              value: AppStrings.guideSubtitle.select(language),
+              onTap: () => Navigator.push(
+                context,
+                pageRoute(const InstructionLibraryScreen()),
+              ),
+            ),
+            const SizedBox(height: 16),
             Text(
               AppStrings.profileFrequentlyAskedQuestions.select(language),
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),

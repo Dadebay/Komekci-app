@@ -110,18 +110,23 @@ Future<bool> _showConfirmDialog(
                     height: 48,
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
                         side: BorderSide(color: tokens.border),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(24),
                         ),
                       ),
                       onPressed: () => Navigator.pop(dialogContext, false),
-                      child: Text(
-                        cancelLabel,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: tokens.textPrimary,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          cancelLabel,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: tokens.textPrimary,
+                          ),
                         ),
                       ),
                     ),
@@ -133,6 +138,7 @@ Future<bool> _showConfirmDialog(
                     height: 48,
                     child: FilledButton(
                       style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
                         backgroundColor: danger
                             ? tokens.danger
                             : tokens.textPrimary,
@@ -141,12 +147,16 @@ Future<bool> _showConfirmDialog(
                         ),
                       ),
                       onPressed: () => Navigator.pop(dialogContext, true),
-                      child: Text(
-                        confirmLabel,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: danger ? Colors.white : tokens.surface,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          confirmLabel,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: danger ? Colors.white : tokens.surface,
+                          ),
                         ),
                       ),
                     ),

@@ -126,7 +126,7 @@ class _PhoneTakenDialogState extends State<_PhoneTakenDialog> {
       _busy = true;
       _message = null;
     });
-    // Clients sign in by texting a code (see SmsOtpScreen).
+    // Omit role here: the existing account may be a client or a master.
     final SmsOtpChallenge? challenge;
     try {
       challenge = await auth.requestSmsOtp(widget.phone);
@@ -142,14 +142,14 @@ class _PhoneTakenDialogState extends State<_PhoneTakenDialog> {
       return;
     }
     if (!mounted) return;
+    navigator.pop();
     if (challenge == null) {
       navigator.pushAndRemoveUntil(
         pageRoute(homeForAccount(auth.me!)),
-        (route) => false,
+        (_) => false,
       );
       return;
     }
-    navigator.pop();
     navigator.push(
       pageRoute(
         SmsOtpScreen(
@@ -311,7 +311,7 @@ class _PhoneTakenNoticeState extends State<PhoneTakenNotice> {
       _busy = true;
       _message = null;
     });
-    // Clients sign in by texting a code (see SmsOtpScreen).
+    // Omit role here: the existing account may be a client or a master.
     final SmsOtpChallenge? challenge;
     try {
       challenge = await auth.requestSmsOtp(widget.phone);
@@ -328,16 +328,16 @@ class _PhoneTakenNoticeState extends State<PhoneTakenNotice> {
     }
     if (!mounted) return;
     setState(() => _busy = false);
+    final navigator = Navigator.of(context);
     widget.beforeSignIn?.call();
     if (challenge == null) {
-      Navigator.of(context).pushAndRemoveUntil(
+      navigator.pushAndRemoveUntil(
         pageRoute(homeForAccount(auth.me!)),
-        (route) => false,
+        (_) => false,
       );
       return;
     }
-    Navigator.push(
-      context,
+    navigator.push(
       pageRoute(
         SmsOtpScreen(
           phone: widget.phone,

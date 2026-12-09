@@ -17,7 +17,7 @@ class _SplashScreenState extends State<SplashScreen>
     duration: const Duration(milliseconds: 2200),
   )..repeat();
   bool _isOnline = true;
-  String _status = AppStrings.splashChecking.tk;
+  AppTranslation _status = AppStrings.splashChecking;
   Timer? _minimumTimer;
 
   @override
@@ -104,8 +104,8 @@ class _SplashScreenState extends State<SplashScreen>
     if (mounted) {
       setState(
         () => _status = _isOnline
-            ? AppStrings.splashReady.select(language.language)
-            : AppStrings.splashOffline.select(language.language),
+            ? AppStrings.splashReady
+            : AppStrings.splashOffline,
       );
     }
     await Future<void>.delayed(const Duration(milliseconds: 450));
@@ -114,6 +114,11 @@ class _SplashScreenState extends State<SplashScreen>
       context,
       pageRoute(me == null ? const LanguageScreen() : homeForAccount(me)),
     );
+    _chatPushReady = me != null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _openChatPushIfReady();
+      _openEarlierOfferIfReady();
+    });
   }
 
   Future<void> _minimumDuration() {
@@ -135,6 +140,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final language = context.watch<LanguageProvider>().language;
     // Keep the splash's warm background and load animation around the
     // supplied KÖMEKÇI mark, independent of the selected app theme.
     return Scaffold(
@@ -201,9 +207,9 @@ class _SplashScreenState extends State<SplashScreen>
                   const SizedBox(height: 24),
                   Opacity(
                     opacity: ((_entrance.value - .45) * 1.8).clamp(0, 1),
-                    child: const Text(
-                      'SERVICE APPOINTMENTS',
-                      style: TextStyle(
+                    child: Text(
+                      AppStrings.coreServiceAppointments.select(language),
+                      style: const TextStyle(
                         fontSize: 10,
                         letterSpacing: 1.8,
                         color: Colors.black54,
@@ -257,7 +263,7 @@ class _SplashScreenState extends State<SplashScreen>
                             ),
                             const SizedBox(width: 7),
                             Text(
-                              _status,
+                              _status.select(language),
                               style: const TextStyle(
                                 color: Colors.black54,
                                 fontSize: 12,

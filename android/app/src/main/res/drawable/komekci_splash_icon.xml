@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A static 288 dp canvas. The complete logo fits inside Android 12's
+     central 192 dp safe circle, including its rounded square corners. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="288dp" android:height="288dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@android:color/transparent" />
+        </shape>
+    </item>
+    <item
+        android:width="128dp"
+        android:height="126dp"
+        android:gravity="center">
+        <bitmap
+            android:src="@drawable/komekci_launch_logo"
+            android:gravity="fill"
+            android:filter="true" />
+    </item>
+</layer-list>

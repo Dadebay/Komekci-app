@@ -3,7 +3,8 @@ part of '../../../app/komekci_app.dart';
 enum _NicknameState { idle, checking, free, taken, invalid }
 
 /// Client sign-up: photo, name, @nickname and phone. Submitting calls
-/// `POST /auth/register` (role `client`), which sends the SMS code.
+/// `POST /auth/register` (role `client`), followed by the client SMS
+/// verification challenge.
 ///
 /// The server requires `photo` ("Поле photo обязательно"), so the photo is
 /// required here too and is shrunk under 1 MB when picked.
@@ -29,6 +30,7 @@ class _ClientRegistrationScreenState extends State<ClientRegistrationScreen> {
   Timer? _nicknameDebounce;
   bool _submitting = false;
   bool _phoneTaken = false;
+  String? _registeredPhone;
 
   @override
   void dispose() {
@@ -365,7 +367,7 @@ class _ClientRegistrationScreenState extends State<ClientRegistrationScreen> {
             const SizedBox(height: 14),
             Center(
               child: Text(
-                AppStrings.authWeLlTextACode.select(language),
+                AppStrings.authYouWillSendTheCode.select(language),
                 style: TextStyle(fontSize: 11.5, color: tokens.textSecondary),
               ),
             ),

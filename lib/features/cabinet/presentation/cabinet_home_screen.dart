@@ -15,6 +15,8 @@ class _CabinetScreenState extends State<CabinetScreen> {
       if (!mounted) return;
       final requests = context.read<ConnectionRequestsProvider>();
       if (!requests.loading) requests.load();
+      final auth = context.read<AuthProvider>();
+      if (auth.accountMode == null) unawaited(_loadAccountMode(auth));
     });
   }
 
@@ -58,6 +60,16 @@ class _CabinetScreenState extends State<CabinetScreen> {
         Icons.inbox_outlined,
         AppStrings.profileNotifications.select(language),
         const ClientNotificationSettingsScreen(),
+      ),
+      (
+        Icons.auto_stories_outlined,
+        AppStrings.guideTitle.select(language),
+        const InstructionLibraryScreen(),
+      ),
+      (
+        Icons.help_outline,
+        AppStrings.profileHelp.select(language),
+        const SupportScreen(),
       ),
     ];
     return Scaffold(
@@ -119,11 +131,14 @@ class _CabinetScreenState extends State<CabinetScreen> {
                 onTap: () => Navigator.push(context, pageRoute(entry.$3)),
               );
             }),
-            const SizedBox(height: 10),
-            _HelpCard(
-              onTap: () =>
-                  Navigator.push(context, pageRoute(const SupportScreen())),
-            ),
+            if (context.watch<AuthProvider>().canSwitchMode)
+              _CabinetRow(
+                index: entries.length + 1,
+                icon: Icons.swap_horiz_outlined,
+                label: AppStrings.cabinetBecomeClient.select(language),
+                badgeCount: 0,
+                onTap: () => _confirmSwitchToClient(context),
+              ),
             const SizedBox(height: 14),
             _SubscriptionNotice(),
             SizedBox(
@@ -164,5 +179,38 @@ Future<void> _uploadAvatar(BuildContext context, File file) async {
     await context.read<MasterProfileProvider>().setAvatar(file);
   } catch (error) {
     toast.error(apiErrorMessage(error, language));
+  }
+}
+
+/// A master switches to the client mode so they can browse masters and place
+/// an order like a customer. `POST /v1/me/switch-mode` keeps the same
+/// account and token; the client role is already implied by the master role,
+/// so this never needs [AuthProvider.activateMaster]'s client counterpart.
+Future<void> _confirmSwitchToClient(BuildContext context) async {
+  final language = context.read<LanguageProvider>().language;
+  final confirmed = await _showConfirmDialog(
+    context,
+    icon: Icons.swap_horiz_outlined,
+    title: AppStrings.cabinetSwitchToClientConfirmTitle.select(language),
+    message: AppStrings.cabinetSwitchToClientConfirmMessage.select(language),
+    confirmLabel: AppStrings.switchModeContinue.select(language),
+    cancelLabel: AppStrings.switchModeNo.select(language),
+  );
+  if (!confirmed || !context.mounted) return;
+  final navigator = Navigator.of(context);
+  final auth = context.read<AuthProvider>();
+  final ok = await runApi(context, () => auth.switchMode(UserRole.client));
+  if (ok) {
+    navigator.pushAndRemoveUntil(pageRoute(const ClientHome()), (_) => false);
+  }
+}
+
+/// Loads [AuthProvider.accountMode] in the background; a failure just keeps
+/// the switch-mode row hidden, same as if the account has no second role.
+Future<void> _loadAccountMode(AuthProvider auth) async {
+  try {
+    await auth.loadAccountMode();
+  } catch (error) {
+    debugPrint('Loading account mode failed: $error');
   }
 }

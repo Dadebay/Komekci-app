@@ -326,12 +326,42 @@ class MasterRepository {
       ConnectionRequest.fromJson(r),
   ];
 
-  Future<void> acceptConnectionRequest(int id) async {
-    await _api.post('/me/connection-requests/$id/accept');
-  }
+  Future<void> acceptConnectionRequest(int id) =>
+      _answerConnectionRequest(id, 'accept');
 
-  Future<void> declineConnectionRequest(int id) async {
-    await _api.post('/me/connection-requests/$id/decline');
+  Future<void> declineConnectionRequest(int id) =>
+      _answerConnectionRequest(id, 'decline');
+
+  Future<void> _answerConnectionRequest(int id, String action) async {
+    try {
+      await _api.post('/me/connection-requests/$id/$action');
+    } on ApiException catch (error) {
+      if (!error.isNetwork &&
+          error.statusCode < 500 &&
+          error.statusCode != 404) {
+        rethrow;
+      }
+      // A committed decision may still return an error, or another device
+      // may have answered already. Only a fresh, valid list can confirm that
+      // this request is no longer pending; never retry the mutation here.
+      try {
+        final data = unwrapData(
+          await _api.get('/me/connection-requests', offlineFallback: false),
+        );
+        if (data is List &&
+            data.every(
+              (item) =>
+                  item is Map<String, dynamic> &&
+                  (parseIntOrNull(item['id']) ?? 0) > 0,
+            ) &&
+            !data.any((item) => parseIntOrNull(item['id']) == id)) {
+          return;
+        }
+      } catch (_) {
+        // The original error is more useful when confirmation also fails.
+      }
+      rethrow;
+    }
   }
 
   static String _num(double v) =>

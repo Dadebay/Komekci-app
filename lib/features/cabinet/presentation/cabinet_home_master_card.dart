@@ -255,43 +255,5 @@ class _CabinetRow extends StatelessWidget {
   }
 }
 
-class _HelpCard extends StatelessWidget {
-  const _HelpCard({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final language = context.watch<LanguageProvider>().language;
-    final tokens = context.appTokens;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-        decoration: BoxDecoration(
-          color: tokens.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: tokens.border),
-        ),
-        child: Row(
-          children: [
-            AppIcon(Icons.info_outline, color: tokens.accent, size: 20),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Text(
-                AppStrings.cabinetNeedHelp.select(language),
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            AppIcon(Icons.chevron_right, color: tokens.textSecondary, size: 18),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Tells a master whose subscription is not active that new bookings are
 /// closed, with a shortcut to top up. Renders nothing when all is well.

@@ -166,6 +166,7 @@ class AvatarPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
+    final badge = (radius * .8).clamp(28.0, 40.0);
     return GestureDetector(
       onTap: () async {
         final picked = await pickCompressedImage(
@@ -175,24 +176,41 @@ class AvatarPicker extends StatelessWidget {
         if (picked != null) onPicked(picked);
       },
       child: Stack(
+        clipBehavior: Clip.none,
         children: [
           RoundPhoto(file: file, url: networkUrl, radius: radius),
+          // Badge sits on the circle's 45° edge (not the square's corner), so
+          // it hugs the photo instead of floating off it. Scales with radius.
           Positioned(
-            right: 0,
-            bottom: 0,
+            right: radius * 0.293 - badge / 2,
+            bottom: radius * 0.293 - badge / 2,
             child: Container(
-              width: 30,
-              height: 30,
+              width: badge,
+              height: badge,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: tokens.accent,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color.lerp(tokens.accent, Colors.white, .18)!,
+                    tokens.accent,
+                  ],
+                ),
                 border: Border.all(color: tokens.surface, width: 2.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: tokens.accent.withValues(alpha: .35),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
               ),
               child: AppIcon(
                 Icons.photo_camera_outlined,
                 color: tokens.accentOn,
-                size: 14,
+                size: badge * .46,
               ),
             ),
           ),

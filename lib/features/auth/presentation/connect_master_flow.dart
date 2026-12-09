@@ -1,11 +1,7 @@
 part of '../../../app/komekci_app.dart';
 
-/// Where a new client lands after signing up: find your master by exact
-/// @nickname or phone number and send a connection request.
-///
-/// The API has no master directory (`GET /masters/lookup` only answers an
-/// exact match), so there is nothing to browse; the page instead explains
-/// how connecting works and shows a result card with a one-tap "Connect".
+/// Find a master by name, @nickname or phone prefix and send a connection
+/// request. Prefix results require the backend's `partial=1` lookup support.
 class ConnectMasterScreen extends StatefulWidget {
   const ConnectMasterScreen({super.key});
   @override
@@ -15,61 +11,102 @@ class ConnectMasterScreen extends StatefulWidget {
 class _ConnectMasterScreenState extends State<ConnectMasterScreen> {
   final _controller = TextEditingController();
   final _focus = FocusNode();
+  Timer? _searchDebounce;
+  int _searchGeneration = 0;
+  String _lastQuery = '';
   bool _searching = false;
   bool _connecting = false;
   bool _notFound = false;
-  MasterBrief? _result;
+  List<MasterBrief> _results = const [];
   String? _message;
 
   @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onQueryChanged);
+  }
+
+  @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _searchGeneration++;
+    _controller.removeListener(_onQueryChanged);
     _controller.dispose();
     _focus.dispose();
     super.dispose();
   }
 
-  void _clear() {
-    _controller.clear();
+  String get _query {
+    final raw = _controller.text.trim().replaceFirst(RegExp(r'^@'), '').trim();
+    if (RegExp(r'^[+\d\s()-]+$').hasMatch(raw)) {
+      var digits = raw.replaceAll(RegExp(r'\D'), '');
+      if (digits.startsWith('993')) digits = digits.substring(3);
+      return digits.isEmpty ? '' : '+993$digits';
+    }
+    return raw.toLowerCase();
+  }
+
+  bool _longEnough(String query) =>
+      (query.startsWith('+993') ? query.substring(4) : query).length >= 3;
+
+  void _onQueryChanged({bool force = false}) {
+    final query = _query;
+    // Caret/selection changes must not trigger another network request.
+    if (!force && query == _lastQuery) return;
+    _lastQuery = query;
+    _searchDebounce?.cancel();
+    _searchGeneration++;
     setState(() {
-      _result = null;
+      _results = const [];
+      _searching = false;
       _notFound = false;
       _message = null;
     });
+    if (_longEnough(query)) {
+      _searchDebounce = Timer(
+        const Duration(milliseconds: 400),
+        () => _search(automatic: true),
+      );
+    }
   }
 
-  Future<void> _search() async {
-    final query = _controller.text.trim().replaceFirst('@', '');
+  void _clear() {
+    _controller.clear();
+    _onQueryChanged(force: true);
+  }
+
+  Future<void> _search({bool automatic = false}) async {
+    _searchDebounce?.cancel();
+    final query = _query;
+    final generation = ++_searchGeneration;
     final language = context.read<LanguageProvider>().language;
     final masters = context.read<ClientMastersProvider>();
-    if (query.length < 3) {
+    if (!_longEnough(query)) {
       setState(() {
-        _result = null;
+        _results = const [];
+        _searching = false;
         _notFound = false;
         _message = AppStrings.authEnterAtLeast3Characters.select(language);
       });
       return;
     }
-    FocusScope.of(context).unfocus();
-    // Phone numbers are matched exactly, so send them in API form.
-    final isPhone = RegExp(r'^[+\d\s]+$').hasMatch(query);
+    if (!automatic) FocusScope.of(context).unfocus();
     setState(() {
       _searching = true;
       _message = null;
       _notFound = false;
-      _result = null;
+      _results = const [];
     });
     try {
-      final found = await masters.lookup(
-        isPhone ? toApiPhone(query) : query.toLowerCase(),
-      );
-      if (!mounted) return;
+      final found = await masters.search(query);
+      if (!mounted || generation != _searchGeneration) return;
       setState(() {
         _searching = false;
-        _result = found;
-        _notFound = found == null;
+        _results = found;
+        _notFound = found.isEmpty;
       });
     } on ApiException catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _searchGeneration) return;
       setState(() {
         _searching = false;
         if (error.code == ApiErrors.masterNotFound) {
@@ -79,7 +116,7 @@ class _ConnectMasterScreenState extends State<ConnectMasterScreen> {
         }
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _searchGeneration) return;
       setState(() {
         _searching = false;
         _message = apiErrorMessage(error, language);
@@ -95,8 +132,9 @@ class _ConnectMasterScreenState extends State<ConnectMasterScreen> {
       _connecting = true;
       _message = null;
     });
+    final ClientConnection connection;
     try {
-      await masters.connect(master.id);
+      connection = await masters.connect(master.id);
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -107,6 +145,14 @@ class _ConnectMasterScreenState extends State<ConnectMasterScreen> {
     }
     if (!mounted) return;
     setState(() => _connecting = false);
+    if (connection.status == ConnectionStatus.accepted) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        pageRoute(const ClientHome()),
+        (_) => false,
+      );
+      return;
+    }
     Navigator.push(context, pageRoute(RequestPendingScreen(master: master)));
   }
 
@@ -116,12 +162,8 @@ class _ConnectMasterScreenState extends State<ConnectMasterScreen> {
       text: prefix,
       selection: TextSelection.collapsed(offset: prefix.length),
     );
+    _onQueryChanged(force: true);
     _focus.requestFocus();
-    setState(() {
-      _result = null;
-      _notFound = false;
-      _message = null;
-    });
   }
 
   @override
@@ -129,13 +171,7 @@ class _ConnectMasterScreenState extends State<ConnectMasterScreen> {
     final language = context.watch<LanguageProvider>().language;
     final tokens = context.appTokens;
     final masters = context.watch<ClientMastersProvider>();
-    final result = _result;
-    ClientConnection? existing;
-    if (result != null) {
-      for (final c in masters.connections) {
-        if (c.master.id == result.id) existing = c;
-      }
-    }
+    final connections = {for (final c in masters.connections) c.master.id: c};
 
     return Scaffold(
       backgroundColor: tokens.surface,
@@ -205,7 +241,7 @@ class _ConnectMasterScreenState extends State<ConnectMasterScreen> {
                     focusNode: _focus,
                     searching: _searching,
                     hint: AppStrings.authNicknameOr993Phone.select(language),
-                    onSearch: _search,
+                    onSearch: () => _search(),
                     onClear: _clear,
                   ),
                   const SizedBox(height: 12),
@@ -229,13 +265,17 @@ class _ConnectMasterScreenState extends State<ConnectMasterScreen> {
                     _FieldError(_message!),
                     const SizedBox(height: 14),
                   ],
-                  if (result != null)
-                    _MasterResultCard(
-                      master: result,
-                      connection: existing,
-                      connecting: _connecting,
-                      onConnect: () => _connect(result),
-                    )
+                  if (_results.isNotEmpty)
+                    for (final result in _results)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: _MasterResultCard(
+                          master: result,
+                          connection: connections[result.id],
+                          connecting: _connecting,
+                          onConnect: () => _connect(result),
+                        ),
+                      )
                   else if (_notFound)
                     _NotFoundNote(
                       title: AppStrings.authNoMasterFound.select(language),

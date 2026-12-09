@@ -1,7 +1,7 @@
 part of '../../../app/komekci_app.dart';
 
-/// Client sign-in by SMS: the user texts the shown six-digit code to the
-/// number the server names, and the app polls every 2 s until the server has
+/// SMS verification: the user texts the shown six-digit code to the
+/// number the server names, and the app polls at the server's interval until it has
 /// seen that SMS. On success the whole stack is replaced by [nextBuilder].
 class SmsOtpScreen extends StatefulWidget {
   const SmsOtpScreen({
@@ -10,6 +10,8 @@ class SmsOtpScreen extends StatefulWidget {
     required this.challenge,
     required this.nextBuilder,
     this.purpose = 'login',
+    this.role,
+    this.onVerified,
   });
 
   /// API form, `+993XXXXXXXX`.
@@ -17,13 +19,14 @@ class SmsOtpScreen extends StatefulWidget {
   final SmsOtpChallenge challenge;
   final Widget Function(Me me) nextBuilder;
   final String purpose;
+  final String? role;
+  final Future<void> Function(Me me)? onVerified;
 
   @override
   State<SmsOtpScreen> createState() => _SmsOtpScreenState();
 }
 
 class _SmsOtpScreenState extends State<SmsOtpScreen> {
-  static const _pollInterval = Duration(seconds: 2);
   static const _resendAfter = 60;
 
   late SmsOtpChallenge _challenge = widget.challenge;
@@ -34,7 +37,7 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
   bool _expired = false;
   int _failedPolls = 0;
   int _secondsLeft = 0;
-  int _sinceRequest = 0;
+  int _resendSecondsLeft = 0;
   String? _error;
 
   @override
@@ -53,15 +56,18 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
   void _start() {
     _expired = false;
     _failedPolls = 0;
-    _sinceRequest = 0;
+    _resendSecondsLeft = _resendAfter;
     _secondsLeft = _challenge.expiresIn;
     _poll?.cancel();
     _clock?.cancel();
-    _poll = Timer.periodic(_pollInterval, (_) => _check());
+    _poll = Timer.periodic(
+      Duration(seconds: _challenge.pollSeconds),
+      (_) => _check(),
+    );
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {
-        _sinceRequest += 1;
+        if (_resendSecondsLeft > 0) _resendSecondsLeft -= 1;
         if (_secondsLeft > 0) _secondsLeft -= 1;
         if (_secondsLeft == 0 && !_expired) {
           _expired = true;
@@ -77,7 +83,7 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
   }
 
   Future<void> _check() async {
-    if (_polling || _expired || !mounted) return;
+    if (_polling || _resending || _expired || !mounted) return;
     _polling = true;
     final auth = context.read<AuthProvider>();
     final language = context.read<LanguageProvider>().language;
@@ -95,43 +101,61 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
             });
           }
         case SmsOtpState.verified:
-          _stop();
-          Navigator.of(context).pushAndRemoveUntil(
-            pageRoute(widget.nextBuilder(auth.me!)),
-            (route) => false,
-          );
+          await _finishSignIn(auth.me!);
         case SmsOtpState.expired:
-          _stop();
+          _poll?.cancel();
           setState(() {
             _expired = true;
             _error = null;
           });
         case SmsOtpState.failed:
-          _stop();
+          _poll?.cancel();
           setState(() {
             _expired = true;
             _error = AppStrings.authCouldNotVerifyNoAccount.select(language);
           });
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || challenge != _challenge) return;
+      if (error is ApiException &&
+          (error.statusCode == 404 ||
+              error.details['status'] == 'failed' ||
+              error.details['status'] == 'expired')) {
+        _poll?.cancel();
+        setState(() {
+          _expired = true;
+          _error = error.message;
+        });
+        return;
+      }
       // One dropped poll is normal on a weak connection; say something only
       // when they keep failing.
       _failedPolls += 1;
       if (_failedPolls >= 3) {
         setState(() => _error = apiErrorMessage(error, language));
       }
-      if (error is ApiException && error.statusCode == 404) {
-        _stop();
-        setState(() => _expired = true);
-      }
     } finally {
       _polling = false;
     }
   }
 
+  Future<void> _finishSignIn(Me me) async {
+    _stop();
+    if (widget.onVerified case final onVerified?) {
+      try {
+        await onVerified(me);
+      } catch (error) {
+        debugPrint('SMS verification follow-up failed: $error');
+      }
+    }
+    if (!mounted) return;
+    Navigator.of(
+      context,
+    ).pushAndRemoveUntil(pageRoute(widget.nextBuilder(me)), (_) => false);
+  }
+
   Future<void> _resend() async {
-    if (_resending) return;
+    if (_resending || _polling || _resendSecondsLeft > 0) return;
     final auth = context.read<AuthProvider>();
     final language = context.read<LanguageProvider>().language;
     setState(() {
@@ -142,14 +166,11 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
       final next = await auth.requestSmsOtp(
         widget.phone,
         purpose: widget.purpose,
+        role: widget.role,
       );
       if (!mounted) return;
       if (next == null) {
-        _stop();
-        Navigator.of(context).pushAndRemoveUntil(
-          pageRoute(widget.nextBuilder(auth.me!)),
-          (route) => false,
-        );
+        await _finishSignIn(auth.me!);
         return;
       }
       setState(() {
@@ -162,6 +183,9 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
       setState(() {
         _resending = false;
         _error = apiErrorMessage(error, language);
+        if (error is ApiException && error.retryAfterSeconds != null) {
+          _resendSecondsLeft = max(0, error.retryAfterSeconds!);
+        }
       });
     }
   }
@@ -199,7 +223,7 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
   Widget build(BuildContext context) {
     final language = context.watch<LanguageProvider>().language;
     final tokens = context.appTokens;
-    final canResend = _expired || _sinceRequest >= _resendAfter;
+    final canResend = _resendSecondsLeft == 0;
 
     return Scaffold(
       backgroundColor: tokens.surface,
@@ -272,7 +296,7 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
                 ),
                 const SizedBox(height: 14),
               ],
-              if (_expired)
+              if (_expired && _error == null)
                 Text(
                   AppStrings.authTheCodeHasExpired.select(language),
                   style: TextStyle(
@@ -281,7 +305,7 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
                     color: tokens.textSecondary,
                   ),
                 )
-              else
+              else if (!_expired)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -330,7 +354,7 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
                       : canResend
                       ? AppStrings.authGetANewCode.select(language)
                       : AppStrings.authNewCodeInS(
-                          _resendAfter - _sinceRequest,
+                          _resendSecondsLeft,
                         ).select(language),
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
@@ -346,7 +370,10 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 14),
           child: PrimaryButton(
-            label: AppStrings.authSendSms.select(language),
+            label:
+                (_expired ? AppStrings.authGetANewCode : AppStrings.authSendSms)
+                    .select(language),
+            loading: _resending,
             onTap: _expired ? _resend : _openSmsApp,
           ),
         ),

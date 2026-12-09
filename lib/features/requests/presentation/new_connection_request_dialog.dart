@@ -51,22 +51,39 @@ class _NewConnectionRequestDialog extends StatefulWidget {
 class _NewConnectionRequestDialogState
     extends State<_NewConnectionRequestDialog> {
   bool _busy = false;
+  String? _error;
 
   Future<void> _answer({required bool accept}) async {
+    if (_busy) return;
     final provider = context.read<ConnectionRequestsProvider>();
-    final customers = context.read<CustomerProvider>();
+    final customers = accept ? context.read<CustomerProvider>() : null;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final language = context.read<LanguageProvider>().language;
     final id = widget.request.id;
-    setState(() => _busy = true);
-    final ok = await runApi(
-      context,
-      () => accept ? provider.accept(id) : provider.decline(id),
-    );
-    if (!mounted) return;
-    if (ok) {
-      if (accept) customers.load();
-      Navigator.of(context).pop();
-    } else {
-      setState(() => _busy = false);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await (accept ? provider.accept(id) : provider.decline(id));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = apiErrorMessage(error, language);
+      });
+      return;
+    }
+    if (mounted) navigator.pop();
+    // Closing the answered dialog must not depend on refreshing client cards.
+    if (customers != null) {
+      unawaited(
+        customers.load().catchError((Object error) {
+          debugPrint(
+            'Refreshing clients after connection acceptance failed: $error',
+          );
+        }),
+      );
     }
   }
 
@@ -150,6 +167,14 @@ class _NewConnectionRequestDialogState
               ),
             ),
             const SizedBox(height: 20),
+            if (_error case final error?) ...[
+              Text(
+                error,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: tokens.danger, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+            ],
             MasterActionButton(
               label: _busy
                   ? AppStrings.requestsPleaseWait.select(language)

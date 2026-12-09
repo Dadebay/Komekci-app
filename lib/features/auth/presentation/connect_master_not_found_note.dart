@@ -159,15 +159,77 @@ class _HowItWorks extends StatelessWidget {
   }
 }
 
-class RequestPendingScreen extends StatelessWidget {
+class RequestPendingScreen extends StatefulWidget {
   const RequestPendingScreen({super.key, required this.master});
   final MasterBrief master;
+
+  @override
+  State<RequestPendingScreen> createState() => _RequestPendingScreenState();
+}
+
+class _RequestPendingScreenState extends State<RequestPendingScreen> {
+  _ClientConnectionResponseHostState? _responseHost;
+  Route<dynamic>? _route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final host = context
+        .findAncestorStateOfType<_ClientConnectionResponseHostState>();
+    final route = ModalRoute.of(context);
+    if (host == _responseHost && route == _route) return;
+    _responseHost?.unregisterPendingRoute(_route);
+    _responseHost = host;
+    _route = route;
+    if (route != null) host?.registerPendingRoute(route, widget.master.id);
+  }
+
+  @override
+  void dispose() {
+    _responseHost?.unregisterPendingRoute(_route);
+    super.dispose();
+  }
+
+  ConnectionStatus? _status(ClientMastersProvider masters) {
+    for (final connection in masters.connections) {
+      if (connection.master.id == widget.master.id) {
+        return connection.status;
+      }
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final language = context.watch<LanguageProvider>().language;
     final tokens = context.appTokens;
+    final master = widget.master;
+    final status = _status(context.watch<ClientMastersProvider>());
+    final accepted = status == ConnectionStatus.accepted;
+    final declined = status == ConnectionStatus.declined;
+    final resultTitle =
+        (accepted
+                ? AppStrings.authRequestAccepted
+                : declined
+                ? AppStrings.authRequestDeclined
+                : AppStrings.authWaitingForConfirmation)
+            .select(language);
+    final resultDetail =
+        (accepted
+                ? AppStrings.authRequestAcceptedDetail
+                : declined
+                ? AppStrings.authRequestDeclinedDetail
+                : AppStrings.authWillBeNotifiedAboutYour(master.name))
+            .select(language);
+    final resultColor = accepted
+        ? tokens.success
+        : declined
+        ? tokens.danger
+        : tokens.accent;
     return AppScaffold(
-      title: AppStrings.authRequestSent.select(language),
+      title: accepted || declined
+          ? resultTitle
+          : AppStrings.authRequestSent.select(language),
       titleInAppBar: true,
       child: Column(
         children: [
@@ -183,7 +245,7 @@ class RequestPendingScreen extends StatelessWidget {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: tokens.accent.withValues(alpha: .10),
+                        color: resultColor.withValues(alpha: .10),
                       ),
                       child: Container(
                         width: 100,
@@ -191,7 +253,7 @@ class RequestPendingScreen extends StatelessWidget {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: tokens.accent.withValues(alpha: .18),
+                          color: resultColor.withValues(alpha: .18),
                         ),
                         child: Container(
                           width: 70,
@@ -202,23 +264,27 @@ class RequestPendingScreen extends StatelessWidget {
                             color: tokens.surface,
                             boxShadow: [
                               BoxShadow(
-                                color: tokens.accent.withValues(alpha: .35),
+                                color: resultColor.withValues(alpha: .35),
                                 blurRadius: 18,
                                 offset: const Offset(0, 8),
                               ),
                             ],
                           ),
                           child: AppIcon(
-                            Icons.hourglass_top_rounded,
+                            accepted
+                                ? Icons.check_rounded
+                                : declined
+                                ? Icons.close_rounded
+                                : Icons.hourglass_top_rounded,
                             size: 32,
-                            color: tokens.accent,
+                            color: resultColor,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 26),
                     Text(
-                      AppStrings.authWaitingForConfirmation.select(language),
+                      resultTitle,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 22,
@@ -228,9 +294,7 @@ class RequestPendingScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      AppStrings.authWillBeNotifiedAboutYour(
-                        master.name,
-                      ).select(language),
+                      resultDetail,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 14,
@@ -262,6 +326,8 @@ class RequestPendingScreen extends StatelessWidget {
                                 const SizedBox(height: 2),
                                 Text(
                                   '@${master.nickname}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 12.5,
                                     color: tokens.textSecondary,
@@ -270,9 +336,15 @@ class RequestPendingScreen extends StatelessWidget {
                               ],
                             ),
                           ),
-                          _ProfilePill(
-                            dotColor: tokens.warning,
-                            label: AppStrings.authPending.select(language),
+                          Flexible(
+                            child: _ProfilePill(
+                              dotColor: accepted || declined
+                                  ? resultColor
+                                  : tokens.warning,
+                              label: accepted || declined
+                                  ? resultTitle
+                                  : AppStrings.authPending.select(language),
+                            ),
                           ),
                         ],
                       ),

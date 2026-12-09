@@ -150,7 +150,6 @@ class _TransferInstructions extends StatelessWidget {
             amount,
             cur,
             formatMoney(topup.phoneMinAmount),
-            _topUpShortCode,
           ).select(language),
           style: TextStyle(
             color: tokens.textSecondary,

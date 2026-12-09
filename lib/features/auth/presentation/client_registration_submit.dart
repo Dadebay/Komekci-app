@@ -76,21 +76,30 @@ extension _ClientRegistrationSubmit on _ClientRegistrationScreenState {
       photoPath: _photo?.path,
     );
     update(() => _submitting = true);
+    late final SmsOtpChallenge? challenge;
     try {
-      final check = await authRepository.nicknameAvailable(nickname);
-      if (!check.available) {
-        if (!mounted) return;
-        update(() {
-          _submitting = false;
-          _nicknameState = _NicknameState.taken;
-          _nicknameSuggestions = check.suggestions;
-          _nicknameError = AppStrings.authThisNicknameIsTaken.select(
-            context.read<LanguageProvider>().language,
-          );
-        });
-        return;
+      if (_registeredPhone != phone) {
+        final check = await authRepository.nicknameAvailable(nickname);
+        if (!check.available) {
+          if (!mounted) return;
+          update(() {
+            _submitting = false;
+            _nicknameState = _NicknameState.taken;
+            _nicknameSuggestions = check.suggestions;
+            _nicknameError = AppStrings.authThisNicknameIsTaken.select(
+              context.read<LanguageProvider>().language,
+            );
+          });
+          return;
+        }
+        await auth.register(data);
+        _registeredPhone = phone;
       }
-      await auth.register(data);
+      challenge = await auth.requestSmsOtp(
+        phone,
+        purpose: 'register',
+        role: 'client',
+      );
     } catch (error) {
       if (!mounted) return;
       _showError(error, language, update: update);
@@ -98,13 +107,21 @@ extension _ClientRegistrationSubmit on _ClientRegistrationScreenState {
     }
     if (!mounted) return;
     update(() => _submitting = false);
+    if (challenge == null) {
+      Navigator.of(
+        context,
+      ).pushAndRemoveUntil(pageRoute(homeForAccount(auth.me!)), (_) => false);
+      return;
+    }
     Navigator.push(
       context,
       pageRoute(
-        OtpScreen(
+        SmsOtpScreen(
           phone: phone,
+          challenge: challenge,
+          purpose: 'register',
+          role: 'client',
           nextBuilder: (_) => const ConnectMasterScreen(),
-          onResend: () => auth.register(data),
         ),
       ),
     );

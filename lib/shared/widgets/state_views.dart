@@ -32,6 +32,11 @@ class EmptyState extends StatelessWidget {
         border: Border.all(color: t.border),
       ),
       child: Column(
+        // Unbounded contexts (a plain `Center`, as in the master billing
+        // error screen) otherwise hand this Column the full screen height,
+        // and the default `MainAxisSize.max` stretches the card to match
+        // instead of letting it stay a compact, centered card.
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
             width: 56,

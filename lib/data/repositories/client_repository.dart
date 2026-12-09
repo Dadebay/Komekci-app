@@ -1,4 +1,5 @@
 import '../../core/network/api_client.dart';
+import '../../core/network/api_exception.dart';
 import '../models/api/client_models.dart';
 import '../models/api/json_helpers.dart';
 import '../models/api/user_models.dart';
@@ -20,19 +21,99 @@ class ClientRepository {
     return data is Map<String, dynamic> ? MasterBrief.fromJson(data) : null;
   }
 
-  Future<ClientConnection> connect(int masterId) async =>
-      ClientConnection.fromJson(
-        asMap(
-          unwrapData(
-            await _api.post('/connections', json: {'master_id': masterId}),
-          ),
+  /// Prefix search requires backend support for `partial=1`. Also accepts
+  /// the legacy single-object response until that backend change is deployed.
+  Future<List<MasterBrief>> searchMasters(String query) async {
+    final data = unwrapData(
+      await _api.get(
+        '/masters/lookup',
+        query: {'q': query, 'partial': 1, 'limit': 10},
+        offlineFallback: false,
+      ),
+    );
+    if (data is Map<String, dynamic>) return [MasterBrief.fromJson(data)];
+    return [
+      if (data is List)
+        for (final item in data)
+          if (item is Map<String, dynamic>) MasterBrief.fromJson(item),
+    ];
+  }
+
+  Future<ClientConnection> connect(int masterId) async {
+    try {
+      final data = asMap(
+        unwrapData(
+          await _api.post('/connections', json: {'master_id': masterId}),
         ),
       );
+      final connection = _savedConnection(data, masterId);
+      if (connection == null) {
+        throw const FormatException('Incomplete connection response');
+      }
+      return connection;
+    } catch (error) {
+      // A failed response can arrive after the request has been saved (for
+      // example, when broadcasting fails). Confirm it instead of reposting.
+      if (error is ApiException) {
+        if (error.statusCode == 401 ||
+            error.statusCode == 403 ||
+            (!error.isNetwork &&
+                error.statusCode < 500 &&
+                error.code != ApiErrors.alreadyConnected &&
+                error.code != ApiErrors.requestPending)) {
+          rethrow;
+        }
+      } else if (error is! FormatException && error is! TypeError) {
+        rethrow;
+      }
+      try {
+        final data = unwrapData(
+          await _api.get('/connections', offlineFallback: false),
+        );
+        for (final item in asMapList(data)) {
+          final connection = _savedConnection(item, masterId);
+          if (connection != null) return connection;
+        }
+      } catch (_) {
+        // Keep the original error if the saved state cannot be confirmed.
+      }
+      rethrow;
+    }
+  }
 
-  Future<List<ClientConnection>> connections() async => [
-    for (final c in asMapList(unwrapData(await _api.get('/connections'))))
-      ClientConnection.fromJson(c),
-  ];
+  ClientConnection? _savedConnection(Map<String, dynamic> data, int masterId) {
+    if (data['status'] != 'pending' && data['status'] != 'accepted') {
+      return null;
+    }
+    final connection = ClientConnection.fromJson(data);
+    return connection.id > 0 && connection.master.id == masterId
+        ? connection
+        : null;
+  }
+
+  Future<List<ClientConnection>> connections() async {
+    final data = unwrapData(
+      await _api.get('/connections', offlineFallback: false),
+    );
+    if (data is! List) {
+      throw ApiException.fromBody(502, null);
+    }
+    final connections = <ClientConnection>[];
+    for (final item in data) {
+      if (item is! Map<String, dynamic> ||
+          !ConnectionStatus.values.any(
+            (status) => status.name == item['status'],
+          )) {
+        throw ApiException.fromBody(502, null);
+      }
+      final connection = ClientConnection.fromJson(item);
+      if (connection.id <= 0 || connection.master.id <= 0) {
+        throw ApiException.fromBody(502, null);
+      }
+      connections.add(connection);
+    }
+    return connections;
+  }
 
   Future<void> setActiveConnection(int id) async {
     await _api.patch('/connections/$id/active');
@@ -144,6 +225,16 @@ class ClientRepository {
 
   // ---- waitlist ---------------------------------------------------------
 
+  /// Offers currently held for this client.
+  Future<List<WaitlistOffer>> waitlistOffers() async {
+    final body = unwrapData(await _api.get('/waitlist/offers'));
+    return [
+      for (final item in body is List ? body : const [])
+        WaitlistOffer.fromJson(asMap(item)),
+    ];
+  }
+
+  /// Throws `OFFER_EXPIRED` (422) when the offer ran out or the slot is taken.
   Future<void> acceptWaitlistOffer(int id) async {
     await _api.post('/waitlist/$id/accept');
   }

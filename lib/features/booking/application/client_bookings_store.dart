@@ -260,6 +260,8 @@ class ClientBookingsProvider extends SessionScoped {
 
   // ---- waitlist offers ---------------------------------------------------
 
+  Future<List<WaitlistOffer>> waitlistOffers() => _repository.waitlistOffers();
+
   /// Moves a booking to the earlier slot the master freed up.
   Future<void> acceptWaitlistOffer(int offerId) async {
     await _repository.acceptWaitlistOffer(offerId);

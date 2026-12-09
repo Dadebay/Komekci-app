@@ -16,6 +16,7 @@ class MasterOfflineCache extends ChangeNotifier {
 
   int? _masterId;
   final Set<String> _staleKeys = {};
+  final Map<String, DateTime> _staleMarkedAt = {};
 
   bool get usingCachedData => _staleKeys.isNotEmpty;
 
@@ -84,6 +85,7 @@ class MasterOfflineCache extends ChangeNotifier {
     _masterId = null;
     final hadCachedData = _staleKeys.isNotEmpty;
     _staleKeys.clear();
+    _staleMarkedAt.clear();
     if (hadCachedData) notifyListeners();
     try {
       final values = await _storage.readAll();
@@ -123,10 +125,28 @@ class MasterOfflineCache extends ChangeNotifier {
   }
 
   void _markCached(String key) {
+    _staleMarkedAt[key] = DateTime.now();
     if (_staleKeys.add(key)) notifyListeners();
   }
 
   void _markLive(String key) {
+    _staleMarkedAt.remove(key);
     if (_staleKeys.remove(key)) notifyListeners();
+  }
+
+  /// After a full refresh succeeded, snapshots that nothing asked for again
+  /// (e.g. a calendar day the user left) would keep the "saved data" banner
+  /// up forever. Anything that failed during the refresh was re-marked after
+  /// [since], so only the untouched, outdated marks are dropped.
+  void forgetStaleBefore(DateTime since) {
+    final outdated = _staleKeys
+        .where((key) => (_staleMarkedAt[key] ?? since).isBefore(since))
+        .toList();
+    if (outdated.isEmpty) return;
+    for (final key in outdated) {
+      _staleKeys.remove(key);
+      _staleMarkedAt.remove(key);
+    }
+    notifyListeners();
   }
 }

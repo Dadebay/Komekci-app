@@ -2,6 +2,7 @@ part of '../../../app/komekci_app.dart';
 
 class _ServicePhotoBox extends StatelessWidget {
   const _ServicePhotoBox({
+    super.key,
     required this.file,
     required this.existing,
     required this.invalid,
@@ -181,6 +182,7 @@ class _ServicePhotoBox extends StatelessWidget {
 /// number field for anything the chips do not cover.
 class _DurationPicker extends StatelessWidget {
   const _DurationPicker({
+    super.key,
     required this.label,
     required this.otherLabel,
     required this.customFieldLabel,

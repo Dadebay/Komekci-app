@@ -1,12 +1,16 @@
 part of 'komekci_app.dart';
 
 class KomekciApp extends StatelessWidget {
-  const KomekciApp({super.key});
+  const KomekciApp({super.key, this.initialLanguage = AppLanguage.tk});
+
+  final AppLanguage initialLanguage;
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       ChangeNotifierProvider(create: (_) => ThemeProvider()),
-      ChangeNotifierProvider(create: (_) => LanguageProvider()),
+      ChangeNotifierProvider(
+        create: (_) => LanguageProvider(initialLanguage: initialLanguage),
+      ),
       ChangeNotifierProvider(create: (_) => AppSettingsProvider()),
       ChangeNotifierProvider(create: (_) => MasterOfflineCache()),
       ChangeNotifierProvider(create: (_) => MasterBookingAlertController()),
@@ -22,6 +26,12 @@ class KomekciApp extends StatelessWidget {
       ),
       Provider<MeRepository>(
         create: (context) => MeRepository(context.read<ApiClient>()),
+      ),
+      Provider<SupportChatRepository>(
+        create: (context) => SupportChatRepository(context.read<ApiClient>()),
+      ),
+      Provider<InstructionRepository>(
+        create: (context) => InstructionRepository(context.read<ApiClient>()),
       ),
       Provider<MasterRepository>(
         create: (context) => MasterRepository(context.read<ApiClient>()),
@@ -50,6 +60,11 @@ class KomekciApp extends StatelessWidget {
       ChangeNotifierProxyProvider<AuthProvider, BillingProvider>(
         create: (context) => BillingProvider(context.read<BillingRepository>()),
         update: (_, auth, billing) => billing!..onSession(auth.me),
+      ),
+      ChangeNotifierProxyProvider<AuthProvider, SupportUnreadProvider>(
+        create: (context) =>
+            SupportUnreadProvider(context.read<SupportChatRepository>()),
+        update: (_, auth, unread) => unread!..onSession(auth.me),
       ),
       ChangeNotifierProxyProvider<AuthProvider, CustomerProvider>(
         create: (context) => CustomerProvider(context.read<MasterRepository>()),
@@ -112,6 +127,47 @@ class KomekciApp extends StatelessWidget {
 }
 
 final _navigatorKey = GlobalKey<NavigatorState>();
+bool _chatPushPending = false;
+bool _chatPushReady = false;
+
+void _openChatPushIfReady() {
+  if (!_chatPushPending || !_chatPushReady) return;
+  if (SupportChatScreen.isOpen) {
+    _chatPushPending = false;
+    return;
+  }
+  final navigator = _navigatorKey.currentState;
+  if (navigator == null) return;
+  _chatPushPending = false;
+  navigator.push(pageRoute(const SupportChatScreen()));
+}
+
+/// Data of an "earlier time freed up" push the user tapped, waiting for the
+/// navigator to be ready (see [_openEarlierOfferIfReady]).
+Map<String, dynamic>? _earlierOfferPushPending;
+
+void _openEarlierOfferIfReady() {
+  final data = _earlierOfferPushPending;
+  if (data == null || !_chatPushReady) return;
+  final navigator = _navigatorKey.currentState;
+  if (navigator == null) return;
+  final offerId = int.tryParse('${data['waitlist_id']}');
+  if (offerId == null) {
+    _earlierOfferPushPending = null;
+    return;
+  }
+  _earlierOfferPushPending = null;
+  navigator.push(
+    pageRoute(
+      EarlierSlotOfferScreen(
+        offerId: offerId,
+        offeredStartsAt: parseApiTime(data['offered_starts_at']),
+        currentStartsAt: parseApiTime(data['current_starts_at']),
+        durationMin: int.tryParse('${data['service_duration_min']}'),
+      ),
+    ),
+  );
+}
 
 class _KomekciView extends StatefulWidget {
   const _KomekciView();
@@ -143,8 +199,13 @@ class _KomekciViewState extends State<_KomekciView> {
       ),
     ),
     builder: (context, child) {
-      return MasterBookingAlertOverlay(
-        child: GlobalSafeAreaWrapper(child: child ?? const SizedBox.shrink()),
+      final auth = context.watch<AuthProvider>();
+      return ClientConnectionResponseHost(
+        navigatorKey: _navigatorKey,
+        clientId: auth.isSignedIn && !auth.isMaster ? auth.me!.id : null,
+        child: MasterBookingAlertOverlay(
+          child: GlobalSafeAreaWrapper(child: child ?? const SizedBox.shrink()),
+        ),
       );
     },
     home: const SplashScreen(),

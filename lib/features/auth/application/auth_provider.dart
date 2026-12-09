@@ -43,11 +43,23 @@ class AuthProvider extends ChangeNotifier {
   UserRole _role = UserRole.client;
   AuthStep _step = AuthStep.signedOut;
   Me? _me;
+  AccountMode? _accountMode;
 
   UserRole get role => _role;
   AuthStep get step => _step;
   bool get isMaster => _role == UserRole.master;
   bool get isSignedIn => _step == AuthStep.signedIn && _me != null;
+
+  /// Roles/active-mode snapshot from `GET /v1/me`. Null until
+  /// [loadAccountMode] has been called at least once this session — screens
+  /// that offer a mode switch call it themselves (it is not fetched on every
+  /// sign-in or refresh, to keep those calls to a single endpoint).
+  AccountMode? get accountMode => _accountMode;
+
+  /// Whether the account holds a second role it could switch into, per the
+  /// last [loadAccountMode] call. False (not just unknown) until that call
+  /// has completed.
+  bool get canSwitchMode => _accountMode?.canSwitchMode ?? false;
 
   /// The account from `GET /me`; null until signed in.
   Me? get me => _me;
@@ -75,46 +87,49 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Creates the account and sends the first SMS code.
-  int lastOtpRetryAfter = 60;
-
+  /// Creates a pending account without signing in.
   Future<void> register(RegistrationData data) async {
-    lastOtpRetryAfter = await _auth.register(data);
+    await _auth.register(data);
     _step = AuthStep.otpSent;
     notifyListeners();
   }
 
-  /// Sign-in code for an existing account.
-  ///
-  /// Returns true when the server signed in without a code (its test number):
-  /// the account is loaded and the caller should open the home screen.
-  Future<bool> requestOtp(String phone) async {
-    final result = await _auth.requestOtp(phone);
-    if (result.signedIn) {
-      await refreshMe();
-      return true;
-    }
-    lastOtpRetryAfter = result.retryAfter;
-    _step = AuthStep.otpSent;
-    notifyListeners();
-    return false;
-  }
-
-  /// Client SMS sign-in: the user texts the code in the challenge to the
-  /// number it names.
-  ///
-  /// Null means the server signed in without an SMS (its test number): the
-  /// account is loaded and the caller should open the home screen.
+  /// The user texts the code in the challenge to the number it names.
   Future<SmsOtpChallenge?> requestSmsOtp(
     String phone, {
     String purpose = 'login',
+    String? role,
   }) async {
-    final challenge = await _auth.requestSmsOtp(phone, purpose: purpose);
-    if (challenge == null) await refreshMe();
+    final challenge = await _auth.requestSmsOtp(
+      phone,
+      purpose: purpose,
+      role: role,
+    );
+    if (challenge == null) {
+      try {
+        final me = await _meRepository.me();
+        // Server /me is authoritative; the role chosen on the login screen
+        // must never turn a review client into a master or vice versa.
+        if (me.phone != phone ||
+            me.role.name != AuthRepository.testAccountRole(phone)) {
+          throw const FormatException(
+            'Unexpected test-account identity or role',
+          );
+        }
+        _setMe(me);
+      } catch (_) {
+        await _api.clearSession();
+        _clear();
+        rethrow;
+      }
+      return null;
+    }
+    _step = AuthStep.otpSent;
+    notifyListeners();
     return challenge;
   }
 
-  /// One poll of the SMS sign-in. On `verified` the account is loaded and the
+  /// One poll of the SMS verification. On `verified` the account is loaded and the
   /// app switches to its role.
   Future<SmsOtpState> pollSmsOtp(SmsOtpChallenge challenge) async {
     final state = await _auth.pollSmsOtp(challenge);
@@ -122,16 +137,54 @@ class AuthProvider extends ChangeNotifier {
     return state;
   }
 
-  /// Confirms the code, loads the account and switches the app to its role.
-  Future<Me> verifyOtp(String phone, String code) async {
-    await _auth.verifyOtp(phone, code);
-    return refreshMe();
-  }
-
   Future<Me> refreshMe() async {
     final me = await _meRepository.me();
     _setMe(me);
     return me;
+  }
+
+  /// Fetches `GET /v1/me`: which roles the account holds and whether it can
+  /// switch mode. Called by the cabinet/profile screens that show the
+  /// switch-mode entry, not on every sign-in — most sessions never open it.
+  Future<AccountMode> loadAccountMode() async {
+    final mode = await _meRepository.accountMode();
+    _accountMode = mode;
+    notifyListeners();
+    return mode;
+  }
+
+  /// Flips between `client` and `master` on the same account and token
+  /// (`POST /v1/me/switch-mode`), then reloads `GET /me` and `GET /v1/me` so
+  /// [role] and [accountMode] reflect the new mode right away. Throws
+  /// [ApiException] (403) if the account doesn't hold [mode] yet — call
+  /// [activateMaster] first in that case.
+  Future<void> switchMode(UserRole mode) async {
+    await _meRepository.switchMode(mode.name);
+    await refreshMe();
+    await loadAccountMode();
+  }
+
+  /// Grants the master role to the signed-in account
+  /// (`POST /v1/me/activate-master`) without changing the active mode or
+  /// creating a second account. See [MeRepository.activateMaster] for the
+  /// fields a first-time call needs.
+  Future<void> activateMaster({
+    String? address,
+    String? description,
+    String? bannerPath,
+    String? instagramUrl,
+    String? tiktokUrl,
+    List<String> otherLinks = const [],
+  }) async {
+    await _meRepository.activateMaster(
+      address: address,
+      description: description,
+      bannerPath: bannerPath,
+      instagramUrl: instagramUrl,
+      tiktokUrl: tiktokUrl,
+      otherLinks: otherLinks,
+    );
+    await loadAccountMode();
   }
 
   /// Applies an updated account returned by a `PATCH /me`-style call.
@@ -214,6 +267,7 @@ class AuthProvider extends ChangeNotifier {
       );
     }
     _me = null;
+    _accountMode = null;
     _step = AuthStep.signedOut;
     _role = UserRole.client;
     notifyListeners();

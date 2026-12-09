@@ -193,7 +193,7 @@ class _SearchBox extends StatelessWidget {
                 ),
               ),
             ),
-            if (controller.text.isNotEmpty && !searching)
+            if (controller.text.isNotEmpty)
               IconButton(
                 onPressed: onClear,
                 icon: AppIcon(

@@ -1,7 +1,7 @@
 part of '../../../app/komekci_app.dart';
 
 /// Step 2 of master sign-up. Submitting creates the account on the server
-/// (`POST /auth/register`), which sends the SMS code for step 3.
+/// (`POST /auth/register`), followed by outgoing SMS verification.
 class MasterRegistrationScreen extends StatefulWidget {
   const MasterRegistrationScreen({super.key, required this.phone});
 
@@ -27,6 +27,7 @@ class _MasterRegistrationScreenState extends State<MasterRegistrationScreen> {
   final _controllers = List.generate(6, (_) => TextEditingController());
   bool _showErrors = false;
   bool _submitting = false;
+  bool _registered = false;
   File? _photo;
   File? _banner;
 

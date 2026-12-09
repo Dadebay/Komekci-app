@@ -47,6 +47,11 @@ void main() {
     };
 
     expect(SmsOtpChallenge.fromJson(response).otp, '123456');
+    expect(SmsOtpChallenge.fromJson(response).pollSeconds, 2);
+    expect(
+      SmsOtpChallenge.fromJson({...response, 'poll_seconds': 5}).pollSeconds,
+      5,
+    );
     for (final key in [
       'verification_id',
       'poll_secret',
@@ -58,6 +63,10 @@ void main() {
     }
     expect(
       () => SmsOtpChallenge.fromJson({...response, 'expires_in': 0}),
+      throwsFormatException,
+    );
+    expect(
+      () => SmsOtpChallenge.fromJson({...response, 'poll_seconds': 0}),
       throwsFormatException,
     );
   });

@@ -200,17 +200,10 @@ class _LoginScreenState extends State<LoginScreen> {
       _busy = true;
       _serverError = null;
     });
-    // Clients sign in by texting a code; masters keep the SMS-to-phone code.
-    final smsFlow = auth.role == UserRole.client;
-    SmsOtpChallenge? challenge;
-    var signedIn = false;
+    final role = auth.role.name;
+    final SmsOtpChallenge? challenge;
     try {
-      if (smsFlow) {
-        challenge = await auth.requestSmsOtp(phone);
-        signedIn = challenge == null;
-      } else {
-        signedIn = await auth.requestOtp(phone);
-      }
+      challenge = await auth.requestSmsOtp(phone, role: role);
     } catch (error) {
       if (!mounted) return;
       FocusScope.of(context).unfocus();
@@ -222,24 +215,21 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     if (!mounted) return;
     setState(() => _busy = false);
-    // The server's test number is signed in without a code.
-    if (signedIn) {
-      Navigator.of(context).pushAndRemoveUntil(
-        pageRoute(homeForAccount(auth.me!)),
-        (route) => false,
-      );
+    if (challenge == null) {
+      Navigator.of(
+        context,
+      ).pushAndRemoveUntil(pageRoute(homeForAccount(auth.me!)), (_) => false);
       return;
     }
     Navigator.push(
       context,
       pageRoute(
-        challenge != null
-            ? SmsOtpScreen(
-                phone: phone,
-                challenge: challenge,
-                nextBuilder: homeForAccount,
-              )
-            : OtpScreen(phone: phone, nextBuilder: homeForAccount),
+        SmsOtpScreen(
+          phone: phone,
+          challenge: challenge,
+          role: role,
+          nextBuilder: homeForAccount,
+        ),
       ),
     );
   }

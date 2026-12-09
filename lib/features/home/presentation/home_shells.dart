@@ -143,6 +143,21 @@ class ClientHome extends StatefulWidget {
 
 class _ClientHomeState extends State<ClientHome> {
   late int tab = widget.initialTab;
+
+  @override
+  void initState() {
+    super.initState();
+    // Loaded once per visit to this shell so the profile tab can offer
+    // "switch back to master" only to an account that actually holds the
+    // master role (a master who switched to client mode, not a plain
+    // client).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final auth = context.read<AuthProvider>();
+      if (auth.accountMode == null) unawaited(_loadAccountMode(auth));
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
@@ -156,6 +171,7 @@ class _ClientHomeState extends State<ClientHome> {
     final home = Scaffold(
       extendBody: true,
       backgroundColor: tokens.surface,
+      floatingActionButton: tab == 0 ? const InstructionHelpFab() : null,
       body: SafeArea(bottom: false, child: pages[tab]),
       bottomNavigationBar: GlassNavBar(
         docked: true,
@@ -188,13 +204,13 @@ class MasterHome extends StatefulWidget {
 class _MasterHomeState extends State<MasterHome> with WidgetsBindingObserver {
   int tab = 0;
   Timer? _connectionRequestsRefresh;
+  Timer? _savedDataRefresh;
   StreamSubscription<List<ConnectivityResult>>? _connectivityChanges;
   bool _refreshingSavedData = false;
   late final MasterBookingAlertController _bookingAlerts;
   late final ConnectionRequestsProvider _requestsProvider;
   // Request ids already known; only ones that appear later pop the dialog.
   final Set<int> _knownRequestIds = {};
-  bool _requestsBaselined = false;
   bool _requestDialogOpen = false;
 
   @override
@@ -203,15 +219,25 @@ class _MasterHomeState extends State<MasterHome> with WidgetsBindingObserver {
     _bookingAlerts = context.read<MasterBookingAlertController>();
     _requestsProvider = context.read<ConnectionRequestsProvider>()
       ..addListener(_onRequestsChanged);
+    _knownRequestIds.addAll(
+      _requestsProvider.requests.map((request) => request.id),
+    );
     _onRequestsChanged();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _bookingAlerts.setHomeReady(true);
     });
     WidgetsBinding.instance.addObserver(this);
     _connectionRequestsRefresh = Timer.periodic(
-      const Duration(seconds: 30),
-      (_) => _refreshConnectionRequests(),
+      const Duration(seconds: 10),
+      (_) => unawaited(_refreshConnectionRequests()),
     );
+    _savedDataRefresh = Timer.periodic(const Duration(seconds: 30), (_) {
+      // Wi-Fi can stay "connected" the whole time, so no connectivity event
+      // ever fires; keep retrying while saved data is shown.
+      if (mounted && context.read<MasterOfflineCache>().usingCachedData) {
+        unawaited(_refreshSavedData());
+      }
+    });
     _connectivityChanges = Connectivity().onConnectivityChanged.listen((
       networks,
     ) {
@@ -226,6 +252,8 @@ class _MasterHomeState extends State<MasterHome> with WidgetsBindingObserver {
   Future<void> _refreshSavedData() async {
     if (_refreshingSavedData || !mounted) return;
     setState(() => _refreshingSavedData = true);
+    final startedAt = DateTime.now();
+    final cache = context.read<MasterOfflineCache>();
     try {
       try {
         await context.read<AuthProvider>().refreshMe();
@@ -244,53 +272,66 @@ class _MasterHomeState extends State<MasterHome> with WidgetsBindingObserver {
         context.read<ServiceProvider>().load(),
         context.read<MasterProfileProvider>().refresh(),
       ]);
+      cache.forgetStaleBefore(startedAt);
     } finally {
       if (mounted) setState(() => _refreshingSavedData = false);
     }
   }
 
-  /// The first successful load only records what is already pending; any
-  /// request that shows up after that opens a dialog over the master's screen.
+  /// Requests loaded before this shell are already known. Later arrivals,
+  /// including after a failed initial load, open over any current page.
   void _onRequestsChanged() {
     if (!mounted || !_requestsProvider.loaded) return;
     final requests = _requestsProvider.requests;
-    if (!_requestsBaselined) {
-      _requestsBaselined = true;
-      _knownRequestIds.addAll(requests.map((r) => r.id));
-      return;
-    }
     final fresh = [
       for (final r in requests)
         if (!_knownRequestIds.contains(r.id)) r,
     ];
     if (fresh.isEmpty) return;
-    // Wait while a dialog is up or another screen is on top; the next
-    // refresh (every 30 s) tries again.
-    if (_requestDialogOpen || ModalRoute.of(context)?.isCurrent != true) return;
-    _knownRequestIds.addAll(fresh.map((r) => r.id));
+    // Use the root navigator even when a cabinet/detail page is on top.
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (_requestDialogOpen ||
+        (lifecycle != null && lifecycle != AppLifecycleState.resumed)) {
+      return;
+    }
     _requestDialogOpen = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) {
+      final lifecycle = WidgetsBinding.instance.lifecycleState;
+      if (!mounted ||
+          (lifecycle != null && lifecycle != AppLifecycleState.resumed)) {
         _requestDialogOpen = false;
         return;
       }
-      await showNewConnectionRequestDialog(context, fresh);
-      _requestDialogOpen = false;
+      _knownRequestIds.addAll(fresh.map((r) => r.id));
+      try {
+        await showNewConnectionRequestDialog(context, fresh);
+      } finally {
+        _requestDialogOpen = false;
+        // Requests arriving while this dialog was open must not wait for a
+        // changed server list to notify listeners again.
+        if (mounted) _onRequestsChanged();
+      }
     });
   }
 
-  void _refreshConnectionRequests() {
+  Future<void> _refreshConnectionRequests() async {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (!mounted ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        (lifecycle != null && lifecycle != AppLifecycleState.resumed)) {
       return;
     }
-    context.read<ConnectionRequestsProvider>().load(silent: true);
+    try {
+      await _requestsProvider.load(silent: true);
+    } catch (error) {
+      debugPrint('Refreshing master connection requests failed: $error');
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _refreshConnectionRequests();
+      _onRequestsChanged();
+      unawaited(_refreshConnectionRequests());
       if (context.read<MasterOfflineCache>().usingCachedData) {
         unawaited(_refreshSavedData());
       }
@@ -302,6 +343,7 @@ class _MasterHomeState extends State<MasterHome> with WidgetsBindingObserver {
     _bookingAlerts.setHomeReady(false);
     _requestsProvider.removeListener(_onRequestsChanged);
     _connectionRequestsRefresh?.cancel();
+    _savedDataRefresh?.cancel();
     _connectivityChanges?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -338,6 +380,7 @@ class _MasterHomeState extends State<MasterHome> with WidgetsBindingObserver {
     final home = Scaffold(
       extendBody: true,
       backgroundColor: tokens.surface,
+      floatingActionButton: tab == 0 ? const InstructionHelpFab() : null,
       body: SafeArea(
         bottom: false,
         child: Column(

@@ -123,7 +123,7 @@ class _DashboardNumber extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: BoxConstraints(
-        minWidth: placeholderWidth,
+        minWidth: loading ? placeholderWidth : 0,
         minHeight: placeholderHeight,
       ),
       child: Stack(

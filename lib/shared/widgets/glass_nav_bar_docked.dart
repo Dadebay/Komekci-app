@@ -191,19 +191,22 @@ class _DockedSlotState extends State<_DockedSlot>
               ),
               if (widget.label != null) ...[
                 const SizedBox(height: 3),
-                Text(
-                  widget.label!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: widget.selected
-                        ? FontWeight.w700
-                        : FontWeight.w600,
-                    color: Color.lerp(
-                      tokens.textSecondary,
-                      tokens.textPrimary,
-                      t,
+                // Long captions shrink to the slot instead of being cut off.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    widget.label!,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: widget.selected
+                          ? FontWeight.w700
+                          : FontWeight.w600,
+                      color: Color.lerp(
+                        tokens.textSecondary,
+                        tokens.textPrimary,
+                        t,
+                      ),
                     ),
                   ),
                 ),

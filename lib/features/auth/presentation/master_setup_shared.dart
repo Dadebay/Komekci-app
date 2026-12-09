@@ -1,7 +1,7 @@
 part of '../../../app/komekci_app.dart';
 
-/// Master onboarding runs in four steps: 1. phone number, 2. SMS code,
-/// 3. profile details, 4. subscription payment.
+/// Master onboarding runs in four steps: 1. phone number, 2. profile details,
+/// 3. outgoing SMS verification, 4. subscription payment.
 const _masterSetupSteps = 4;
 
 /// Phone top-ups are a mobile-balance transfer: the app opens an SMS to this

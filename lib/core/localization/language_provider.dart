@@ -1,18 +1,48 @@
 import 'app_language.dart';
 import 'app_strings.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 export 'app_language.dart';
 
 class LanguageProvider extends ChangeNotifier {
-  AppLanguage _language = AppLanguage.tk;
+  LanguageProvider({
+    AppLanguage initialLanguage = AppLanguage.tk,
+    FlutterSecureStorage? storage,
+  }) : _language = initialLanguage,
+       _storage = storage ?? const FlutterSecureStorage();
+
+  static const _languageKey = 'komekci.language';
+  final FlutterSecureStorage _storage;
+  AppLanguage _language;
+
+  /// Load before runApp so the splash uses the saved language from its first frame.
+  static Future<AppLanguage> loadSavedLanguage({
+    FlutterSecureStorage storage = const FlutterSecureStorage(),
+  }) async {
+    try {
+      final saved = await storage.read(key: _languageKey);
+      for (final language in AppLanguage.values) {
+        if (language.name == saved) return language;
+      }
+    } catch (error) {
+      debugPrint('Loading saved language failed: $error');
+    }
+    return AppLanguage.tk;
+  }
+
   AppLanguage get language => _language;
   bool get isTurkmen => _language == AppLanguage.tk;
   bool get isRussian => _language == AppLanguage.ru;
   bool get isEnglish => _language == AppLanguage.en;
-  void select(AppLanguage value) {
+  Future<void> select(AppLanguage value) async {
     _language = value;
     notifyListeners();
+    try {
+      await _storage.write(key: _languageKey, value: value.name);
+    } catch (error) {
+      debugPrint('Saving language failed: $error');
+    }
   }
 }
 

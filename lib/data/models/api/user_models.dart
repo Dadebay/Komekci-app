@@ -2,6 +2,29 @@ import 'json_helpers.dart';
 
 enum ApiRole { client, master }
 
+/// `GET /v1/me` — which roles the account holds, which one is active right
+/// now, and whether there is a second role to switch into.
+class AccountMode {
+  const AccountMode({
+    required this.roles,
+    required this.activeMode,
+    required this.canSwitchMode,
+  });
+
+  final List<String> roles;
+  final String activeMode;
+  final bool canSwitchMode;
+
+  bool get hasMasterRole => roles.contains('master');
+  bool get hasClientRole => roles.contains('client');
+
+  factory AccountMode.fromJson(Map<String, dynamic> json) => AccountMode(
+    roles: [for (final r in (json['roles'] as List? ?? const [])) '$r'],
+    activeMode: json['active_mode'] as String? ?? 'client',
+    canSwitchMode: json['can_switch_mode'] as bool? ?? false,
+  );
+}
+
 /// Subscription state of a master (`subscription_status`).
 enum SubscriptionStatus {
   active,

@@ -33,7 +33,10 @@ class ClientConnection {
       ClientConnection(
         id: parseIntOrNull(json['id']) ?? 0,
         status: ConnectionStatus.parse(json['status']),
-        active: json['active'] as bool? ?? false,
+        active: switch (json['active']) {
+          true || 1 || '1' || 'true' => true,
+          _ => false,
+        },
         master: MasterBrief.fromJson(asMap(json['master'])),
       );
 }
@@ -125,6 +128,42 @@ class ClientAppointment {
       waitlistEarlier: json['waitlist_earlier'] as bool? ?? false,
       service: ServiceSnapshot.fromJson(asMap(json['service'])),
       master: MasterBrief.fromJson(asMap(json['master'])),
+    );
+  }
+}
+
+/// An open "an earlier time freed up" offer (`GET /waitlist/offers`).
+/// It is held for a few minutes for one client; [expiresAt] is when it passes
+/// on to the next person in the queue.
+class WaitlistOffer {
+  const WaitlistOffer({
+    required this.id,
+    required this.appointmentId,
+    required this.startsAt,
+    required this.expiresAt,
+    required this.currentStartsAt,
+    required this.serviceDurationMin,
+  });
+  final int id;
+  final int appointmentId;
+
+  /// The earlier time being offered.
+  final DateTime startsAt;
+  final DateTime? expiresAt;
+
+  /// The booking's current time, which stays if the client declines.
+  final DateTime currentStartsAt;
+  final int serviceDurationMin;
+
+  factory WaitlistOffer.fromJson(Map<String, dynamic> json) {
+    final current = parseApiTime(json['current_starts_at']) ?? DateTime.now();
+    return WaitlistOffer(
+      id: parseIntOrNull(json['id']) ?? 0,
+      appointmentId: parseIntOrNull(json['appointment_id']) ?? 0,
+      startsAt: parseApiTime(json['starts_at']) ?? current,
+      expiresAt: parseApiTime(json['expires_at']),
+      currentStartsAt: current,
+      serviceDurationMin: parseIntOrNull(json['service_duration_min']) ?? 0,
     );
   }
 }
