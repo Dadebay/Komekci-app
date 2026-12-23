@@ -54,7 +54,7 @@ flutter build appbundle --release          # build/app/outputs/bundle/release/ap
 flutter build ipa --release                # needs Apple signing set up in Xcode
 ```
 
-Raise the build number (`+N` in `pubspec.yaml`) for every upload; Play and App Store Connect reject a repeated one. Signing material, store accounts, and the pre-release checklist are described in [`docs/RELEASE.md`](docs/RELEASE.md). It records only where secrets live and who owns them, never their values.
+Raise the build number (`+N` in `pubspec.yaml`) for every upload; Play and App Store Connect reject a repeated one.
 
 ## Known limitations
 
