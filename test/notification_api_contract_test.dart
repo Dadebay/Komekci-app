@@ -98,8 +98,7 @@ void main() {
             'role': 'master',
           });
           return http.Response(
-            '{"verification_id":"v1","poll_secret":"s1","otp":"123456",'
-            '"sms_destination":"+99312000000","expires_in":180,"poll_seconds":5}',
+            '{"success":true,"status":"otp_sent","retry_after":45}',
             200,
           );
         }),
@@ -108,7 +107,8 @@ void main() {
       final challenge = await AuthRepository(
         api,
       ).requestSmsOtp('+99361234567', role: 'master');
-      expect(challenge?.pollSeconds, 5);
+      expect(challenge?.retryAfter, 45);
+      expect(challenge?.role, 'master');
       expect(calls, 1);
     },
   );
@@ -165,15 +165,14 @@ void main() {
     },
   );
 
-  test('an SMS challenge wins over tokens in the same response', () async {
+  test('a sent code wins over tokens in the same response', () async {
     final tokens = MemoryTokenStore();
     final api = ApiClient(
       baseUrl: 'https://example.test/api',
       tokenStore: tokens,
       client: MockClient((request) async {
         return http.Response(
-          '{"verification_id":"v1","poll_secret":"s1","otp":"123456",'
-          '"sms_destination":"+99312000000","expires_in":180,'
+          '{"success":true,"status":"otp_sent","retry_after":60,'
           '"access_token":"a","refresh_token":"r"}',
           200,
         );
@@ -181,16 +180,14 @@ void main() {
     );
 
     final challenge = await AuthRepository(api).requestSmsOtp('+99361234567');
-    expect(challenge?.otp, '123456');
-    expect(challenge?.smsDestination, '+99312000000');
+    expect(challenge?.retryAfter, 60);
     expect(await tokens.read(), isNull);
   });
 
   test(
-    'client registration signs in only after its outgoing SMS is verified',
+    'client registration signs in only after the texted code is verified',
     () async {
       final tokens = MemoryTokenStore();
-      var polls = 0;
       final api = ApiClient(
         baseUrl: 'https://example.test/api',
         tokenStore: tokens,
@@ -204,23 +201,22 @@ void main() {
               'purpose': 'register',
               'role': 'client',
             });
+            // Registration already texted a code; this lands in the pause.
             return http.Response(
-              '{"verification_id":"v1","poll_secret":"s1","otp":"123456",'
-              '"sms_destination":"+99312000000","expires_in":180}',
-              200,
+              '{"error":"RATE_LIMITED","message":"Wait.",'
+              '"details":{"retry_after":57}}',
+              429,
             );
           }
-          expect(request.url.path, '/api/v1/auth/otp/status');
+          expect(request.url.path, '/api/auth/otp/verify');
           expect(jsonDecode(request.body), {
-            'verification_id': 'v1',
-            'poll_secret': 's1',
+            'phone': '+99361234567',
+            'role': 'client',
+            'code': '583921',
           });
-          polls++;
           return http.Response(
-            polls == 1
-                ? '{"success":true,"status":"pending"}'
-                : '{"success":true,"status":"verified",'
-                      '"access_token":"a","refresh_token":"r"}',
+            '{"access_token":"a","refresh_token":"r","token_type":"Bearer",'
+            '"expires_in":900}',
             200,
           );
         }),
@@ -241,11 +237,9 @@ void main() {
         purpose: 'register',
         role: 'client',
       );
-      expect(challenge?.otp, '123456');
+      expect(challenge?.retryAfter, 57);
       expect(await tokens.read(), isNull);
-      expect(await repository.pollSmsOtp(challenge!), SmsOtpState.pending);
-      expect(await tokens.read(), isNull);
-      expect(await repository.pollSmsOtp(challenge), SmsOtpState.verified);
+      await repository.verifySmsOtp(challenge!, '583921');
       expect((await tokens.read())?.access, 'a');
     },
   );
@@ -263,8 +257,7 @@ void main() {
           'role': 'master',
         });
         return http.Response(
-          '{"verification_id":"v1","poll_secret":"s1","otp":"123456",'
-          '"sms_destination":"+99312000000","expires_in":180}',
+          '{"success":true,"status":"otp_sent","retry_after":60}',
           200,
         );
       }),
@@ -273,7 +266,7 @@ void main() {
     final challenge = await AuthRepository(
       api,
     ).requestSmsOtp('+99361234567', purpose: 'register', role: 'master');
-    expect(challenge?.otp, '123456');
+    expect(challenge?.role, 'master');
     expect(await tokens.read(), isNull);
   });
 

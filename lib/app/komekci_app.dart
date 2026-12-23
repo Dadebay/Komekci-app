@@ -15,6 +15,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:komekci/global_safe_area_wrapper.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../core/theme/app_colors.dart';

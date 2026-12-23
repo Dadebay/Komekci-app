@@ -17,6 +17,9 @@ import 'package:komekci/features/booking/application/client_bookings_provider.da
 import 'package:komekci/features/booking/application/client_masters_provider.dart';
 import 'package:komekci/features/notifications/application/notification_provider.dart';
 import 'package:komekci/features/profile/application/client_profile_provider.dart';
+import 'package:komekci/core/services/device_registrar.dart';
+import 'package:komekci/data/repositories/auth_repository.dart';
+import 'package:komekci/features/auth/application/auth_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -68,6 +71,17 @@ Future<ClientMastersProvider> _open(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => LanguageProvider()),
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(
+            api: api,
+            auth: AuthRepository(api),
+            meRepository: MeRepository(api),
+            devices: DeviceRegistrar(
+              MeRepository(api),
+              tokenSource: () async => null,
+            ),
+          ),
+        ),
         ChangeNotifierProvider(create: (_) => masters),
         ChangeNotifierProvider(
           create: (_) => ClientBookingsProvider(ClientRepository(api)),
@@ -131,7 +145,7 @@ void main() {
       expect(find.byType(RequestPendingScreen), findsNothing);
       expect(find.byType(ClientHome), findsOneWidget);
       expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.text('Serdar sizi kabul etdi.'), findsOneWidget);
+      expect(find.text('Serdar haýyşyňyzy tassyklady.'), findsOneWidget);
       await tester.tap(
         find.descendant(
           of: find.byType(AlertDialog),
@@ -200,7 +214,7 @@ void main() {
       expect(find.byType(ClientHome), findsOneWidget);
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.text('Haýyş ret edildi'), findsOneWidget);
-      expect(find.text('Haýyş kabul edildi'), findsNothing);
+      expect(find.text('Haýyşyňyz tassyklandy'), findsNothing);
       await tester.pump(const Duration(seconds: 20));
       expect(calls, 2);
       await tester.pumpWidget(const SizedBox());
@@ -254,10 +268,10 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(calls, 3);
-    expect(find.text('Haýyş kabul edildi'), findsWidgets);
+    expect(find.text('Haýyşyňyz tassyklandy'), findsWidgets);
     slow.complete(_connection('pending'));
     await tester.pump();
-    expect(find.text('Haýyş kabul edildi'), findsWidgets);
+    expect(find.text('Haýyşyňyz tassyklandy'), findsWidgets);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -284,7 +298,7 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
       await tester.pumpAndSettle();
       expect(calls, 3);
-      expect(find.text('Haýyş kabul edildi'), findsWidgets);
+      expect(find.text('Haýyşyňyz tassyklandy'), findsWidgets);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
@@ -351,7 +365,7 @@ void main() {
         expect(
           find.text(
             response == 'accepted'
-                ? 'Serdar sizi kabul etdi.'
+                ? 'Serdar haýyşyňyzy tassyklady.'
                 : AppStrings.authRequestDeclined.tk,
           ),
           findsOneWidget,
@@ -481,12 +495,12 @@ void main() {
     step = 1;
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
-    expect(find.text('Serdar sizi kabul etdi.'), findsOneWidget);
+    expect(find.text('Serdar haýyşyňyzy tassyklady.'), findsOneWidget);
     step = 2;
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('Serdar sizi kabul etdi.'), findsOneWidget);
+    expect(find.text('Serdar haýyşyňyzy tassyklady.'), findsOneWidget);
     await tester.tap(find.text(AppStrings.notificationsGotIt.tk));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);

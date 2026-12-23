@@ -67,7 +67,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Row(
                     children: [
                       const Text(
-                        'KÖMEKÇI',
+                        'KAMAT',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 22,

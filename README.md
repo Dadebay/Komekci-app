@@ -1,6 +1,6 @@
-# Kömekçi
+# Kamat
 
-Kömekçi is a Flutter app for booking services with local professionals. It has two roles: clients can connect with a professional and manage appointments, while professionals can publish services, manage availability, and handle bookings.
+Kamat is a Flutter app for booking services with local professionals. It has two roles: clients can connect with a professional and manage appointments, while professionals can publish services, manage availability, and handle bookings.
 
 ## What the app does
 
@@ -9,7 +9,7 @@ Kömekçi is a Flutter app for booking services with local professionals. It has
 - The app includes booking notifications, reminders, profile settings, and a professional subscription flow.
 - Recent data is cached so parts of the professional experience remain available when the connection drops.
 
-The mobile client talks to the Kömekçi API configured in [`lib/core/network/api_config.dart`](lib/core/network/api_config.dart). A working backend is required for sign-in, bookings, and billing.
+The mobile client talks to the Kamat API configured in [`lib/core/network/api_config.dart`](lib/core/network/api_config.dart). A working backend is required for sign-in, bookings, and billing.
 
 ## Development
 
@@ -60,4 +60,4 @@ Raise the build number (`+N` in `pubspec.yaml`) for every upload; Play and App S
 
 - Professionals send bulk SMS through the phone's own messaging app, one client at a time (`sms:` link). The app cannot confirm that a message was actually sent.
 - Several plugins are local forks under `third_party/` and some plugins do not support Swift Package Manager yet.
-- A running Kömekçi backend is required for sign-in, bookings, and billing.
+- A running Kamat backend is required for sign-in, bookings, and billing.

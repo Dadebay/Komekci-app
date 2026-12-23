@@ -433,15 +433,20 @@ abstract final class AppStrings {
     ru: 'Нет интернета — автономный режим',
     en: 'No internet — offline mode',
   );
+  static const splashServerUnavailable = AppTranslation(
+    tk: 'Serwere birigip bolmady — täzeden synanyşylýar...',
+    ru: 'Нет связи с сервером — повторяем попытку...',
+    en: "Can't reach the server — retrying...",
+  );
   static const serviceReminderTitle = AppTranslation(
     tk: 'Hyzmatyňyzy goşuň',
     ru: 'Добавьте свою услугу',
     en: 'Add your service',
   );
   static const serviceReminderBody = AppTranslation(
-    tk: 'Kömekçide hyzmatyňyzy goşuň we programmanyň mümkinçiliklerinden peýdalanyň.',
-    ru: 'Добавьте услугу в Kömekçi и начните пользоваться приложением.',
-    en: 'Add a service in Kömekçi and start using the app.',
+    tk: 'Kamatda hyzmatyňyzy goşuň we programmanyň mümkinçiliklerinden peýdalanyň.',
+    ru: 'Добавьте услугу в Kamat и начните пользоваться приложением.',
+    en: 'Add a service in Kamat and start using the app.',
   );
   static const appointmentReminderTitle = AppTranslation(
     tk: 'Ýazylma ýatlatmasy',
@@ -944,6 +949,11 @@ abstract final class AppStrings {
     ru: 'Банковская карта',
     en: 'Bank card',
   );
+  static const authBankCardBanks = AppTranslation(
+    tk: 'Halkbank we beýleki bank hyzmatlary',
+    ru: 'Halkbank и услуги других банков',
+    en: 'Halkbank and other bank services',
+  );
 
   // features/auth/presentation/master_registration_screen.dart
   static const authBasics = AppTranslation(
@@ -1056,7 +1066,7 @@ abstract final class AppStrings {
 
   // features/auth/presentation/sms_otp_screen.dart
   static const authConfirmBySms = AppTranslation(
-    tk: 'SMS iberip tassyklaň',
+    tk: 'SMS kody bilen tassyklaň',
     ru: 'Подтвердите по SMS',
     en: 'Confirm by SMS',
   );
@@ -1115,13 +1125,6 @@ abstract final class AppStrings {
     tk: 'Göçür',
     ru: 'Копировать',
     en: 'Copy',
-  );
-
-  // features/auth/presentation/sms_otp_screen.dart
-  static const authCouldNotVerifyNoAccount = AppTranslation(
-    tk: 'Tassyklanmady. Bu belgi bilen hasap tapylmady ýa-da kod nädogry.',
-    ru: 'Не удалось подтвердить. Аккаунт с этим номером не найден или код неверный.',
-    en: 'Could not verify. No account for this number, or the code was wrong.',
   );
 
   // features/auth/presentation/master_registration_screen.dart
@@ -1567,27 +1570,6 @@ abstract final class AppStrings {
         en: 'Send it from your registered number ($p0).',
       );
 
-  // features/auth/presentation/sms_otp_screen.dart
-  static const authSendSms = AppTranslation(
-    tk: 'SMS ibermek',
-    ru: 'Отправить SMS',
-    en: 'Send SMS',
-  );
-
-  // features/auth/presentation/sms_otp_screen.dart
-  static const authSendTheCodeBelowBy = AppTranslation(
-    tk: 'Aşakdaky kody SMS arkaly şu belgä iberiň. Tassyklanandan soň awtomatiki girersiňiz.',
-    ru: 'Отправьте код ниже SMS-сообщением на этот номер. После проверки вход произойдёт сам.',
-    en: 'Send the code below by SMS to this number. You will be signed in automatically.',
-  );
-
-  // features/auth/presentation/sms_otp_screen.dart
-  static const authSendTo = AppTranslation(
-    tk: 'Şu belgä iberiň',
-    ru: 'Отправить на номер',
-    en: 'Send to',
-  );
-
   // features/auth/presentation/master_phone_payment_dialog_notes_list.dart
   static AppTranslation authSendToThisNumberIn(
     Object? p0,
@@ -1660,13 +1642,6 @@ abstract final class AppStrings {
     tk: 'Töleg balansyňyza goşular. Abuna tölegi her aý awtomatiki tutular.',
     ru: 'Сумма зачисляется на баланс, подписка списывается ежемесячно.',
     en: 'The amount goes to your balance; the subscription is charged monthly.',
-  );
-
-  // features/auth/presentation/sms_otp_screen.dart
-  static const authTheCodeHasExpired = AppTranslation(
-    tk: 'Koduň möhleti gutardy',
-    ru: 'Срок действия кода истёк',
-    en: 'The code has expired',
   );
 
   // features/auth/presentation/connect_master_flow.dart
@@ -1772,17 +1747,17 @@ abstract final class AppStrings {
   );
 
   static const authRequestAccepted = AppTranslation(
-    tk: 'Haýyş kabul edildi',
+    tk: 'Haýyşyňyz tassyklandy',
     ru: 'Запрос принят',
     en: 'Request accepted',
   );
   static const authRequestAcceptedDetail = AppTranslation(
-    tk: 'Master haýyşyňyzy kabul etdi. Indi hyzmatlary we boş wagtlary görüp bilersiňiz.',
+    tk: 'Master haýyşyňyzy tassyklady. Indi onuň hyzmatlaryny we boş wagtlaryny görüp bilersiňiz.',
     ru: 'Мастер принял ваш запрос. Теперь вы можете просматривать услуги и свободное время.',
     en: 'Your master accepted your request. You can now view services and available times.',
   );
   static AppTranslation authMasterAcceptedYou(Object? name) => AppTranslation(
-    tk: '$name sizi kabul etdi.',
+    tk: '$name haýyşyňyzy tassyklady.',
     ru: '$name принял ваш запрос.',
     en: '$name accepted your request.',
   );
@@ -1795,13 +1770,6 @@ abstract final class AppStrings {
     tk: 'Master haýyşyňyzy ret etdi. Başga mastere haýyş iberip bilersiňiz.',
     ru: 'Мастер отклонил ваш запрос. Вы можете отправить запрос другому мастеру.',
     en: 'Your master declined your request. You can send a request to another master.',
-  );
-
-  // features/auth/presentation/sms_otp_screen.dart
-  static AppTranslation authWaitingForSms(Object? p0) => AppTranslation(
-    tk: 'SMS garaşylýar · $p0',
-    ru: 'Ждём SMS · $p0',
-    en: 'Waiting for SMS · $p0',
   );
 
   // features/auth/presentation/master_phone_payment_dialog_notes_list.dart
@@ -4359,7 +4327,7 @@ abstract final class AppStrings {
 
   // features/notifications/presentation/notification_screens.dart
   static const notificationsAccept = AppTranslation(
-    tk: 'Kabul et',
+    tk: 'Wagty geçir',
     ru: 'Принять',
     en: 'Accept',
   );
@@ -4378,7 +4346,7 @@ abstract final class AppStrings {
     en: 'An earlier time is available',
   );
   static const earlierSlotQuestion = AppTranslation(
-    tk: 'Has ir wagt boşady. Kabulynyz yzy süýşürmek isleýärsiňizmi?',
+    tk: 'Has ir wagt boşady. Ýazgyňyzy şol wagta geçirmek isleýärsiňizmi?',
     ru: 'Освободилось более раннее время. Хотите перенести запись?',
     en: 'An earlier time slot has become available. Would you like to move your booking?',
   );
@@ -4417,6 +4385,22 @@ abstract final class AppStrings {
     ru: 'Предложение истекло или это время уже занято.',
     en: 'This offer has expired or the slot has been taken.',
   );
+  static const earlierSlotFreedBadge = AppTranslation(
+    tk: 'Boşady',
+    ru: 'Освободилось',
+    en: 'Just freed',
+  );
+  static const earlierSlotDialogTitle = AppTranslation(
+    tk: 'Nobatyňyzy öňe geçireliňmi?',
+    ru: 'Перенести вашу запись раньше?',
+    en: 'Move your booking earlier?',
+  );
+  static AppTranslation earlierSlotDialogBody(Object? from, Object? to) =>
+      AppTranslation(
+        tk: 'Ýazgyňyz $from wagtyndan $to wagtyna geçiriler.',
+        ru: 'Ваша запись будет перенесена с $from на $to.',
+        en: 'Your booking will move from $from to $to.',
+      );
   static AppTranslation earlierSlotExpiresIn(Object? p0) => AppTranslation(
     tk: '$p0 min içinde möhleti geçer',
     ru: 'Предложение действует ещё $p0 мин.',
@@ -6206,6 +6190,16 @@ abstract final class AppStrings {
     tk: 'Internet baglanyşygy ýok. Täzeden synanyşyň.',
     ru: 'Нет соединения с интернетом. Попробуйте снова.',
     en: 'No internet connection. Please try again.',
+  );
+  static const sharedSecureConnectionFailed = AppTranslation(
+    tk: 'Howpsuz baglanyşyk gurlup bolmady. Telefonyň senesini we wagtyny barlaň.',
+    ru: 'Не удалось установить защищённое соединение. Проверьте дату и время на телефоне.',
+    en: "Couldn't establish a secure connection. Check your phone's date and time.",
+  );
+  static const sharedServerTimeout = AppTranslation(
+    tk: 'Serwer wagtynda jogap bermedi. Täzeden synanyşyň.',
+    ru: 'Сервер не ответил вовремя. Попробуйте снова.',
+    en: 'The server did not respond in time. Please try again.',
   );
 
   // shared/utils/api_errors.dart

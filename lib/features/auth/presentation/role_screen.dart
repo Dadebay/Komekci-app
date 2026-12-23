@@ -27,7 +27,7 @@ class _RoleScreenState extends State<RoleScreen> {
                     children: [
                       const Spacer(flex: 2),
                       const Text(
-                        'KÖMEKÇI',
+                        'KAMAT',
                         style: TextStyle(
                           fontSize: 39,
                           letterSpacing: 4,

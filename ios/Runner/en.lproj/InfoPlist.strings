@@ -1,0 +1,5 @@
+"NSCalendarsFullAccessUsageDescription" = "Calendar access is needed to add your bookings to your calendar, update them when the time changes and remove them when cancelled.";
+"NSCalendarsUsageDescription" = "Calendar access is needed to add and update your bookings.";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "Calendar access is needed to add your bookings to your calendar.";
+"NSCameraUsageDescription" = "Camera access is needed to take profile and service photos.";
+"NSPhotoLibraryUsageDescription" = "Photo library access is needed to choose profile and service photos and to send photos or videos to support.";

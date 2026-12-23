@@ -145,7 +145,7 @@ class ClientProfile extends StatelessWidget {
                 const SizedBox(height: 10),
                 Center(
                   child: Text(
-                    'KÖMEKÇI · v1.0.0',
+                    'KAMAT · v1.0.0',
                     style: TextStyle(
                       fontSize: 11.5,
                       color: tokens.textSecondary,

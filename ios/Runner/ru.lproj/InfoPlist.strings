@@ -1,0 +1,5 @@
+"NSCalendarsFullAccessUsageDescription" = "Доступ к календарю нужен, чтобы добавлять ваши записи, обновлять их при переносе и удалять при отмене.";
+"NSCalendarsUsageDescription" = "Доступ к календарю нужен, чтобы добавлять и изменять ваши записи.";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "Доступ к календарю нужен, чтобы добавлять ваши записи.";
+"NSCameraUsageDescription" = "Доступ к камере нужен, чтобы снимать фото профиля и услуг.";
+"NSPhotoLibraryUsageDescription" = "Доступ к фото нужен, чтобы выбирать снимки профиля и услуг и отправлять фото или видео в поддержку.";

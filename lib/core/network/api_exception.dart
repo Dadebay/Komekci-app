@@ -42,7 +42,12 @@ class ApiException implements Exception {
     required this.message,
     this.messages = const {},
     this.details = const {},
+    this.networkReason,
   });
+
+  /// Why a request never got an HTTP response: `timeout`, `tls` or `network`.
+  /// Null for every error that did come back from the server.
+  final String? networkReason;
 
   /// 0 when the request never got an HTTP response (offline, timeout, TLS).
   final int statusCode;
@@ -53,10 +58,11 @@ class ApiException implements Exception {
   final Map<String, String> messages;
   final Map<String, dynamic> details;
 
-  factory ApiException.network([Object? cause]) => ApiException(
+  factory ApiException.network([Object? cause, String? reason]) => ApiException(
     statusCode: 0,
     code: ApiErrors.network,
     message: cause == null ? 'Network error' : 'Network error: $cause',
+    networkReason: reason,
   );
 
   factory ApiException.fromBody(int statusCode, Object? body) {

@@ -18,12 +18,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 const _challenge = SmsOtpChallenge(
-  verificationId: 'v1',
-  pollSecret: 's1',
-  otp: '123456',
-  smsDestination: '+99361000000',
-  expiresIn: 180,
-  pollSeconds: 5,
+  phone: '+99361234567',
+  role: 'client',
+  retryAfter: 60,
 );
 
 AuthProvider _auth(ApiClient api) {
@@ -46,7 +43,7 @@ Widget _app(AuthProvider auth, Widget home) => MultiProvider(
 
 void main() {
   for (final role in UserRole.values) {
-    testWidgets('${role.name} login opens outgoing SMS without loading /me', (
+    testWidgets('${role.name} login opens code entry without loading /me', (
       tester,
     ) async {
       final tokens = MemoryTokenStore();
@@ -64,8 +61,7 @@ void main() {
             'role': role.name,
           });
           return http.Response(
-            '{"verification_id":"v1","poll_secret":"s1","otp":"123456",'
-            '"sms_destination":"+99361000000","expires_in":180,"poll_seconds":5}',
+            '{"success":true,"status":"otp_sent","retry_after":60}',
             200,
           );
         }),
@@ -81,7 +77,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.byType(SmsOtpScreen), findsOneWidget);
-      expect(find.byType(TextField), findsNothing);
       expect(
         tester.widget<SmsOtpScreen>(find.byType(SmsOtpScreen)).role,
         role.name,
@@ -93,100 +88,101 @@ void main() {
     });
   }
 
-  testWidgets('poll interval, failure message and resend cooldown follow server', (
-    tester,
-  ) async {
-    var polls = 0;
-    var resends = 0;
-    final api = ApiClient(
-      baseUrl: 'https://example.test/api',
-      tokenStore: MemoryTokenStore(),
-      client: MockClient((request) async {
-        if (request.url.path == '/api/v1/auth/otp/status') {
-          polls++;
+  testWidgets(
+    'wrong code shows the server message; resend waits for retry_after',
+    (tester) async {
+      var verifies = 0;
+      var resends = 0;
+      final bodies = <Object?>[];
+      final api = ApiClient(
+        baseUrl: 'https://example.test/api',
+        tokenStore: MemoryTokenStore(),
+        client: MockClient((request) async {
+          if (request.url.path == '/api/auth/otp/verify') {
+            verifies++;
+            bodies.add(jsonDecode(request.body));
+            return http.Response(
+              '{"error":"OTP_INVALID","message":"Wrong code."}',
+              422,
+            );
+          }
+          bodies.add(jsonDecode(request.body));
+          resends++;
           return http.Response(
-            '{"success":false,"status":"failed","message":"SMS verification failed."}',
+            '{"success":true,"status":"otp_sent","retry_after":42}',
             200,
           );
-        }
-        expect(request.url.path, '/api/v1/auth/otp/request');
-        expect(jsonDecode(request.body), {
-          'phone': '+99361234567',
-          'purpose': 'register',
-          'role': 'master',
-        });
-        resends++;
-        return http.Response(
-          '{"error":"RATE_LIMITED","message":"Wait.","details":{"retry_after":42}}',
-          429,
-        );
-      }),
-    );
-    addTearDown(api.close);
-    final auth = _auth(api);
-    addTearDown(auth.dispose);
-    await tester.pumpWidget(
-      _app(
-        auth,
-        SmsOtpScreen(
-          phone: '+99361234567',
-          challenge: _challenge,
-          purpose: 'register',
-          role: 'master',
-          nextBuilder: (_) => const SizedBox(),
+        }),
+      );
+      addTearDown(api.close);
+      final auth = _auth(api);
+      addTearDown(auth.dispose);
+      await tester.pumpWidget(
+        _app(
+          auth,
+          SmsOtpScreen(
+            phone: '+99361234567',
+            challenge: const SmsOtpChallenge(
+              phone: '+99361234567',
+              role: 'master',
+              retryAfter: 30,
+            ),
+            role: 'master',
+            nextBuilder: (_) => const SizedBox(),
+          ),
         ),
-      ),
-    );
+      );
 
-    await tester.pump(const Duration(seconds: 4));
-    expect(polls, 0);
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump();
-    expect(polls, 1);
-    expect(find.text('SMS verification failed.'), findsOneWidget);
-    expect(auth.isSignedIn, false);
+      // Six digits submit on their own.
+      await tester.enterText(find.byType(TextField), '111111');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(verifies, 1);
+      expect(find.text('Wrong code.'), findsOneWidget);
+      expect(auth.isSignedIn, false);
 
-    // A terminal failure does not bypass the 60 second request limit.
-    await tester.tap(find.byType(PrimaryButton));
-    await tester.pump();
-    expect(resends, 0);
-    await tester.pump(const Duration(seconds: 55));
-    expect(polls, 1);
-    await tester.tap(find.byType(PrimaryButton));
-    await tester.pump();
-    expect(resends, 1);
-    expect(
-      find.text(AppStrings.authNewCodeInS(42).select(AppLanguage.tk)),
-      findsOneWidget,
-    );
-    await tester.tap(find.byType(PrimaryButton));
-    await tester.pump();
-    expect(resends, 1);
-    await tester.pumpWidget(const SizedBox());
-  });
+      final resend = find.byType(TextButton);
+      await tester.tap(resend);
+      await tester.pump();
+      expect(resends, 0);
+      await tester.pump(const Duration(seconds: 30));
+      await tester.tap(resend);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(resends, 1);
+      expect(
+        find.text(AppStrings.authNewCodeInS(42).select(AppLanguage.tk)),
+        findsOneWidget,
+      );
+      await tester.tap(resend);
+      await tester.pump();
+      expect(resends, 1);
+      expect(bodies, [
+        {'phone': '+99361234567', 'role': 'master', 'code': '111111'},
+        {'phone': '+99361234567', 'purpose': 'login', 'role': 'master'},
+      ]);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
-  testWidgets('only verified status loads /me and opens the next screen', (
+  testWidgets('a verified code loads /me and opens the next screen', (
     tester,
   ) async {
-    var polls = 0;
     var meCalls = 0;
     final tokens = MemoryTokenStore();
     final api = ApiClient(
       baseUrl: 'https://example.test/api',
       tokenStore: tokens,
       client: MockClient((request) async {
-        if (request.url.path == '/api/v1/auth/otp/status') {
-          polls++;
+        if (request.url.path == '/api/auth/otp/verify') {
           return http.Response(
-            polls == 1
-                ? '{"status":"pending","access_token":"unexpected","refresh_token":"unexpected"}'
-                : '{"success":true,"status":"verified","access_token":"a","refresh_token":"r","expires_in":31536000}',
+            '{"access_token":"a","refresh_token":"r","token_type":"Bearer",'
+            '"expires_in":900}',
             200,
           );
         }
-        expect(request.url.path, '/api/me');
-        expect(request.headers['Authorization'], 'Bearer a');
-        meCalls++;
+        if (request.url.path == '/api/me' &&
+            request.headers['Authorization'] == 'Bearer a') {
+          meCalls++;
+        }
         return http.Response('{"id":15,"role":"master","locale":"tk"}', 200);
       }),
     );
@@ -204,11 +200,11 @@ void main() {
       ),
     );
 
-    await tester.pump(const Duration(seconds: 5));
+    await tester.enterText(find.byType(TextField), '12345');
     await tester.pump();
     expect(meCalls, 0);
     expect(await tokens.read(), isNull);
-    await tester.pump(const Duration(seconds: 5));
+    await tester.enterText(find.byType(TextField), '123456');
     await tester.pumpAndSettle();
     expect(meCalls, 1);
     expect((await tokens.read())?.access, 'a');
@@ -218,48 +214,37 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  for (final status in ['pending', 'expired', 'failed']) {
-    test('$status status never saves tokens', () async {
-      final tokens = MemoryTokenStore();
-      final api = ApiClient(
-        baseUrl: 'https://example.test/api',
-        tokenStore: tokens,
-        client: MockClient(
-          (_) async => http.Response(
-            '{"status":"$status","access_token":"a","refresh_token":"r"}',
-            200,
-          ),
-        ),
-      );
-      addTearDown(api.close);
-      final result = await AuthRepository(api).pollSmsOtp(_challenge);
-      expect(result.name, status);
-      expect(await tokens.read(), isNull);
-    });
-  }
+  test('verify without tokens never saves a session', () async {
+    final tokens = MemoryTokenStore();
+    final api = ApiClient(
+      baseUrl: 'https://example.test/api',
+      tokenStore: tokens,
+      client: MockClient((_) async => http.Response('{"status":"ok"}', 200)),
+    );
+    addTearDown(api.close);
+    await expectLater(
+      AuthRepository(api).verifySmsOtp(_challenge, '123456'),
+      throwsFormatException,
+    );
+    expect(await tokens.read(), isNull);
+  });
 
-  test('failed status with HTTP 503 retains the server message', () async {
+  test('expired code keeps the server message', () async {
     final tokens = MemoryTokenStore();
     final api = ApiClient(
       baseUrl: 'https://example.test/api',
       tokenStore: tokens,
       client: MockClient(
         (_) async => http.Response(
-          '{"success":false,"status":"failed","message":"SMS verification failed."}',
-          503,
+          '{"error":"OTP_EXPIRED","message":"Code expired."}',
+          422,
         ),
       ),
     );
     addTearDown(api.close);
     await expectLater(
-      AuthRepository(api).pollSmsOtp(_challenge),
-      throwsA(
-        isA<ApiException>().having(
-          (error) => error.message,
-          'message',
-          'SMS verification failed.',
-        ),
-      ),
+      AuthRepository(api).verifySmsOtp(_challenge, '123456'),
+      throwsA(isA<ApiException>().having((e) => e.code, 'code', 'OTP_EXPIRED')),
     );
     expect(await tokens.read(), isNull);
   });

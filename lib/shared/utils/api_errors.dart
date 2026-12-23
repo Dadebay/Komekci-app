@@ -11,7 +11,20 @@ import '../widgets/app_toast.dart';
 String apiErrorMessage(Object error, AppLanguage language) {
   if (error is ApiException) {
     if (error.isNetwork) {
-      return AppStrings.sharedNoInternetConnectionPleaseTry.select(language);
+      final text = switch (error.networkReason) {
+        'tls' => AppStrings.sharedSecureConnectionFailed,
+        'timeout' => AppStrings.sharedServerTimeout,
+        _ => AppStrings.sharedNoInternetConnectionPleaseTry,
+      }.select(language);
+      // The short reason code lets support tell the causes apart from a
+      // screenshot, since all three used to read as "no internet".
+      final reason = error.networkReason;
+      if (reason == null) return text;
+      // TEMP diagnostics: the underlying exception, to find why one phone
+      // cannot connect. Remove once the cause is known.
+      var detail = error.message.replaceFirst('Network error: ', '');
+      if (detail.length > 110) detail = '${detail.substring(0, 110)}…';
+      return '$text ($reason: $detail)';
     }
     if (error.code == ApiErrors.rateLimited &&
         error.retryAfterSeconds != null) {

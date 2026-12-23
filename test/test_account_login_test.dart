@@ -85,8 +85,8 @@ void main() {
           tokenStore: tokens,
           client: MockClient(
             (_) async => http.Response(
-              '{"verification_id":"v1","poll_secret":"s1","otp":"123456",'
-              '"sms_destination":"+99361000000","expires_in":180,"access_token":"ignored","refresh_token":"ignored"}',
+              '{"success":true,"status":"otp_sent","retry_after":60,'
+              '"access_token":"ignored","refresh_token":"ignored"}',
               200,
             ),
           ),
@@ -95,7 +95,7 @@ void main() {
         final auth = _provider(api);
         addTearDown(auth.dispose);
         final challenge = await auth.requestSmsOtp(account.key);
-        expect(challenge?.verificationId, 'v1');
+        expect(challenge?.retryAfter, 60);
         expect(auth.isSignedIn, false);
         expect(await tokens.read(), isNull);
       },

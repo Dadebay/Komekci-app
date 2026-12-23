@@ -58,34 +58,35 @@ Future<void> _showHome(
 );
 
 void main() {
-  testWidgets(
-    'client gets one reminder after 30 seconds, then stops when granted',
-    (tester) async {
-      final permissions = _FakePermissions();
-      await _showHome(tester, permissions, needsCalendar: true);
+  setUp(() => PermissionReminderHost.checkedThisLaunch = false);
 
-      await tester.pump(const Duration(seconds: 29));
-      expect(find.text('Rugsatlar gerek'), findsNothing);
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump();
-      expect(find.text('Rugsatlar gerek'), findsOneWidget);
-      expect(permissions.lastNeedsCalendar, true);
-      expect(find.textContaining('Senenama rugsat beriň'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 60));
-      expect(find.text('Rugsatlar gerek'), findsOneWidget);
-      expect(permissions.checks, 1);
+  testWidgets('client gets one reminder after 30 seconds and no second check', (
+    tester,
+  ) async {
+    final permissions = _FakePermissions();
+    await _showHome(tester, permissions, needsCalendar: true);
 
-      await tester.tap(find.text('Rugsat ber'));
-      await tester.pumpAndSettle();
-      expect(permissions.requests, 1);
-      expect(permissions.settingsOpens, 0);
+    await tester.pump(const Duration(seconds: 29));
+    expect(find.text('Rugsatlar gerek'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('Rugsatlar gerek'), findsOneWidget);
+    expect(permissions.lastNeedsCalendar, true);
+    expect(find.textContaining('Senenama rugsat beriň'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 60));
+    expect(find.text('Rugsatlar gerek'), findsOneWidget);
+    expect(permissions.checks, 1);
 
-      await tester.pump(const Duration(seconds: 30));
-      await tester.pump();
-      expect(permissions.checks, 2);
-      expect(find.text('Rugsatlar gerek'), findsNothing);
-    },
-  );
+    await tester.tap(find.text('Rugsat ber'));
+    await tester.pumpAndSettle();
+    expect(permissions.requests, 1);
+    expect(permissions.settingsOpens, 0);
+
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pump();
+    expect(permissions.checks, 1);
+    expect(find.text('Rugsatlar gerek'), findsNothing);
+  });
 
   testWidgets('master is asked only for notifications and can open settings', (
     tester,
@@ -98,15 +99,28 @@ void main() {
     expect(permissions.lastNeedsCalendar, false);
     expect(find.textContaining('Senenama rugsat beriň'), findsNothing);
 
-    await tester.tap(find.text('Soňra'));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 30));
-    await tester.pump();
-    expect(find.text('Rugsatlar gerek'), findsOneWidget);
-
     await tester.tap(find.text('Sazlamalar'));
     await tester.pumpAndSettle();
     expect(permissions.settingsOpens, 1);
+  });
+
+  testWidgets('"Later" is respected until the next launch', (tester) async {
+    final permissions = _FakePermissions();
+    await _showHome(tester, permissions, needsCalendar: true);
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pump();
+    await tester.tap(find.text('Soňra'));
+    await tester.pumpAndSettle();
+
+    // Resuming or rebuilding the home must not bring the dialog back.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(const SizedBox());
+    await _showHome(tester, permissions, needsCalendar: true);
+    await tester.pump(const Duration(minutes: 2));
+    await tester.pump();
+    expect(find.text('Rugsatlar gerek'), findsNothing);
+    expect(permissions.checks, 1);
   });
 
   testWidgets('reminder reaches a signed-in user on a pushed page', (

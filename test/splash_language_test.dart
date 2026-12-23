@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -40,6 +39,14 @@ class _SplashSettings extends AppSettingsProvider {
   Future<void> load({AppLanguage locale = AppLanguage.tk}) async {}
 }
 
+// The public settings call is the splash's server ping; this one never answers.
+class _UnreachableServer extends AppSettingsProvider {
+  int pings = 0;
+
+  @override
+  Future<void> load({AppLanguage locale = AppLanguage.tk}) async => pings++;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
@@ -51,7 +58,7 @@ void main() {
   });
 
   for (final selected in AppLanguage.values) {
-    testWidgets('splash restores both labels in ${selected.name}', (
+    testWidgets('splash restores its label in ${selected.name}', (
       tester,
     ) async {
       final original = LanguageProvider();
@@ -61,20 +68,6 @@ void main() {
         initialLanguage: await LanguageProvider.loadSavedLanguage(),
       );
       addTearDown(language.dispose);
-
-      const connectivity = MethodChannel(
-        'dev.fluttercommunity.plus/connectivity',
-      );
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        connectivity,
-        (_) async => ['wifi'],
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          connectivity,
-          null,
-        ),
-      );
 
       final api = ApiClient(
         client: MockClient((_) async => http.Response('{}', 200)),
@@ -100,10 +93,6 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
 
       expect(
-        find.text(AppStrings.coreServiceAppointments.select(selected)),
-        findsOneWidget,
-      );
-      expect(
         find.text(AppStrings.splashChecking.select(selected)),
         findsOneWidget,
       );
@@ -111,28 +100,67 @@ void main() {
         (value) => value != selected,
       )) {
         expect(
-          find.text(AppStrings.coreServiceAppointments.select(other)),
-          findsNothing,
-        );
-        expect(
           find.text(AppStrings.splashChecking.select(other)),
           findsNothing,
         );
       }
 
-      // Both labels also react if the language changes while bootstrap is pending.
+      // The label also reacts if the language changes while bootstrap is pending.
       final next =
           AppLanguage.values[(selected.index + 1) % AppLanguage.values.length];
       await language.select(next);
       await tester.pump();
-      expect(
-        find.text(AppStrings.coreServiceAppointments.select(next)),
-        findsOneWidget,
-      );
       expect(find.text(AppStrings.splashChecking.select(next)), findsOneWidget);
       expect(await LanguageProvider.loadSavedLanguage(), next);
       await tester.pumpWidget(const SizedBox());
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('splash stays open and keeps pinging while the server is down', (
+    tester,
+  ) async {
+    final api = ApiClient(
+      client: MockClient((_) async => http.Response('{}', 200)),
+    );
+    addTearDown(api.close);
+    final me = MeRepository(api);
+    final settings = _UnreachableServer();
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => LanguageProvider()),
+          ChangeNotifierProvider(create: (_) => ThemeProvider()),
+          ChangeNotifierProvider<AppSettingsProvider>(create: (_) => settings),
+          ChangeNotifierProvider(
+            create: (_) => AuthProvider(
+              api: api,
+              auth: AuthRepository(api),
+              meRepository: me,
+              devices: DeviceRegistrar(me, tokenSource: () async => null),
+            ),
+          ),
+          Provider(create: (_) => MasterServiceReminderScheduler()),
+        ],
+        child: const MaterialApp(home: SplashScreen()),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      find.text(AppStrings.splashServerUnavailable.select(AppLanguage.tk)),
+      findsOneWidget,
+    );
+    expect(settings.pings, 1);
+
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(settings.pings, 2);
+    expect(find.byType(SplashScreen), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    expect(settings.pings, 2);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -1,5 +1,5 @@
 name: komekci
-description: "Kömekçi appointment booking for clients and service providers."
+description: "Kamat appointment booking for clients and service providers."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 1.0.3+4
 
 environment:
   sdk: ^3.12.0
@@ -103,7 +103,8 @@ flutter:
     - assets/images/onboarding_03.png
     - assets/images/role_client.jpg
     - assets/images/role_master.png
-    - assets/images/splash_logo.png
+    - assets/videos/splash_intro.mp4
+    - shorebird.yaml
   fonts:
     - family: Gilroy
       fonts:

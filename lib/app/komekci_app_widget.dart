@@ -130,6 +130,9 @@ final _navigatorKey = GlobalKey<NavigatorState>();
 bool _chatPushPending = false;
 bool _chatPushReady = false;
 
+/// The splash is white down to the screen edge; later screens keep the black bar.
+final _splashVisible = ValueNotifier(true);
+
 void _openChatPushIfReady() {
   if (!_chatPushPending || !_chatPushReady) return;
   if (SupportChatScreen.isOpen) {
@@ -142,30 +145,37 @@ void _openChatPushIfReady() {
   navigator.push(pageRoute(const SupportChatScreen()));
 }
 
-/// Data of an "earlier time freed up" push the user tapped, waiting for the
-/// navigator to be ready (see [_openEarlierOfferIfReady]).
-Map<String, dynamic>? _earlierOfferPushPending;
+/// Data of a push a client tapped, waiting for the navigator to be ready
+/// (see [_openClientPushIfReady]).
+Map<String, dynamic>? _clientPushPending;
 
-void _openEarlierOfferIfReady() {
-  final data = _earlierOfferPushPending;
+/// An "earlier time freed up" push opens its offer; any other client push
+/// (booking confirmed, request accepted, ...) opens the bookings tab.
+void _openClientPushIfReady() {
+  final data = _clientPushPending;
   if (data == null || !_chatPushReady) return;
   final navigator = _navigatorKey.currentState;
   if (navigator == null) return;
-  final offerId = int.tryParse('${data['waitlist_id']}');
-  if (offerId == null) {
-    _earlierOfferPushPending = null;
+  _clientPushPending = null;
+  final offerId = int.tryParse(
+    '${data['waitlist_id'] ?? data['waitlist_offer_id']}',
+  );
+  if (offerId != null) {
+    navigator.push(
+      pageRoute(
+        EarlierSlotOfferScreen(
+          offerId: offerId,
+          offeredStartsAt: parseApiTime(data['offered_starts_at']),
+          currentStartsAt: parseApiTime(data['current_starts_at']),
+          durationMin: int.tryParse('${data['service_duration_min']}'),
+        ),
+      ),
+    );
     return;
   }
-  _earlierOfferPushPending = null;
-  navigator.push(
-    pageRoute(
-      EarlierSlotOfferScreen(
-        offerId: offerId,
-        offeredStartsAt: parseApiTime(data['offered_starts_at']),
-        currentStartsAt: parseApiTime(data['current_starts_at']),
-        durationMin: int.tryParse('${data['service_duration_min']}'),
-      ),
-    ),
+  navigator.pushAndRemoveUntil(
+    pageRoute(const ClientHome(initialTab: 2)),
+    (_) => false,
   );
 }
 
@@ -204,7 +214,13 @@ class _KomekciViewState extends State<_KomekciView> {
         navigatorKey: _navigatorKey,
         clientId: auth.isSignedIn && !auth.isMaster ? auth.me!.id : null,
         child: MasterBookingAlertOverlay(
-          child: GlobalSafeAreaWrapper(child: child ?? const SizedBox.shrink()),
+          child: ValueListenableBuilder(
+            valueListenable: _splashVisible,
+            builder: (_, splash, _) => GlobalSafeAreaWrapper(
+              barColor: splash ? Colors.white : Colors.black,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
         ),
       );
     },

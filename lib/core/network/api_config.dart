@@ -1,4 +1,4 @@
-/// Base URL of the KÖMEKÇI backend. Endpoints are appended to this.
+/// Base URL of the KAMAT backend. Endpoints are appended to this.
 const apiBaseUrl = 'https://komekchi.brandsforlesstm.com/api';
 
 /// How long a single request may take before the app falls back to defaults.

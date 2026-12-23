@@ -47,17 +47,15 @@ extension _SplashFirebaseSetup on _SplashScreenState {
               });
             }
           }
-          if (message.data['type'] == 'earlier_slot' &&
-              !auth.isMaster &&
-              openedFromTap) {
-            _earlierOfferPushPending = Map<String, dynamic>.from(message.data);
+          if (!isChat && !auth.isMaster && openedFromTap) {
+            _clientPushPending = Map<String, dynamic>.from(message.data);
             WidgetsBinding.instance.addPostFrameCallback(
-              (_) => _openEarlierOfferIfReady(),
+              (_) => _openClientPushIfReady(),
             );
           }
           if (notification == null) return;
           notifications.add(
-            title: notification.title ?? 'KÖMEKÇI',
+            title: notification.title ?? 'KAMAT',
             body: notification.body ?? '',
             data: message.data,
           );

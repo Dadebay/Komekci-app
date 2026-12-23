@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:komekci/app/komekci_app.dart';
+import 'package:komekci/core/localization/app_strings.dart';
 import 'package:komekci/core/localization/language_provider.dart';
 import 'package:komekci/core/network/api_client.dart';
 import 'package:komekci/core/network/token_store.dart';
@@ -162,6 +163,18 @@ void main() {
     await tester.tap(find.text('Ýatyr'));
     await tester.pumpAndSettle();
     expect(find.byType(MasterSubscriptionScreen), findsOneWidget);
+
+    final delete = find.text(AppStrings.profileDeleteAccount.tk);
+    await tester.ensureVisible(delete);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(AppStrings.requestsYourAccountAndItsData.tk),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Ýatyr'));
+    await tester.pumpAndSettle();
+    expect(auth.isSignedIn, true);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();

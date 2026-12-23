@@ -24,7 +24,16 @@ class EarlierSlotOfferScreen extends StatefulWidget {
   State<EarlierSlotOfferScreen> createState() => _EarlierSlotOfferScreenState();
 }
 
-class _EarlierSlotOfferScreenState extends State<EarlierSlotOfferScreen> {
+class _EarlierSlotOfferScreenState extends State<EarlierSlotOfferScreen>
+    with SingleTickerProviderStateMixin {
+  /// Drives the glow on the freed slot and the arrow toward it.
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+
+  /// Lets the client look at the showcase before asking.
+  Timer? _askTimer;
   WaitlistOffer? _offer;
   bool _loading = true;
   bool _gone = false;
@@ -38,6 +47,60 @@ class _EarlierSlotOfferScreenState extends State<EarlierSlotOfferScreen> {
   void initState() {
     super.initState();
     _load();
+    _askTimer = Timer(const Duration(seconds: 5), _askToMove);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pulse
+        ..stop()
+        ..value = 1;
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _askTimer?.cancel();
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  Future<void> _askToMove() async {
+    final offered = _offered;
+    final current = _current;
+    if (!mounted || _gone || _busy || offered == null || current == null) {
+      return;
+    }
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    final language = context.read<LanguageProvider>().language;
+    final move = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(AppStrings.earlierSlotDialogTitle.select(language)),
+        content: Text(
+          AppStrings.earlierSlotDialogBody(
+            formatTime(TimeOfDay.fromDateTime(current)),
+            formatTime(TimeOfDay.fromDateTime(offered)),
+          ).select(language),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(AppStrings.earlierSlotKeep.select(language)),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(AppStrings.earlierSlotMove.select(language)),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || _gone || _busy || move == null) return;
+    move ? await _accept() : await _decline();
   }
 
   Future<void> _load() async {
@@ -145,13 +208,33 @@ class _EarlierSlotOfferScreenState extends State<EarlierSlotOfferScreen> {
                       time: _offered!,
                       minutes: _duration,
                       highlighted: !_gone,
+                      pulse: _gone ? null : _pulse,
+                      badge: _gone
+                          ? null
+                          : AppStrings.earlierSlotFreedBadge.select(language),
                     ),
-                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 40,
+                      child: _gone
+                          ? null
+                          : AnimatedBuilder(
+                              animation: _pulse,
+                              builder: (context, child) => Transform.translate(
+                                offset: Offset(0, 4 - 8 * _pulse.value),
+                                child: child,
+                              ),
+                              child: Icon(
+                                Icons.keyboard_double_arrow_up_rounded,
+                                color: tokens.accent,
+                              ),
+                            ),
+                    ),
                     _OfferTimeCard(
                       label: AppStrings.earlierSlotCurrentTime.select(language),
                       time: _current!,
                       minutes: _duration,
                       highlighted: false,
+                      booked: true,
                     ),
                   ],
                   if (!_gone && minutesLeft != null) ...[
@@ -214,11 +297,23 @@ class _OfferTimeCard extends StatelessWidget {
     required this.time,
     required this.highlighted,
     this.minutes,
+    this.pulse,
+    this.badge,
+    this.booked = false,
   });
   final String label;
   final DateTime time;
   final int? minutes;
   final bool highlighted;
+
+  /// Glows the card in step with this animation (the freed slot).
+  final Animation<double>? pulse;
+
+  /// Small pill next to the label, e.g. "just freed".
+  final String? badge;
+
+  /// The client's own booking: marked with a tick.
+  final bool booked;
 
   @override
   Widget build(BuildContext context) {
@@ -226,7 +321,7 @@ class _OfferTimeCard extends StatelessWidget {
     final end = minutes == null || minutes == 0
         ? null
         : time.add(Duration(minutes: minutes!));
-    return Container(
+    final card = Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: highlighted
@@ -244,9 +339,37 @@ class _OfferTimeCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+                Row(
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: tokens.textSecondary,
+                      ),
+                    ),
+                    if (badge != null) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tokens.accent,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          badge!,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: tokens.accentOn,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -269,8 +392,31 @@ class _OfferTimeCard extends StatelessWidget {
               color: highlighted ? tokens.accent : tokens.textPrimary,
             ),
           ),
+          if (booked) ...[
+            const SizedBox(width: 10),
+            Icon(Icons.check_circle_rounded, color: tokens.success, size: 22),
+          ],
         ],
       ),
+    );
+    final glow = pulse;
+    if (glow == null) return card;
+    return AnimatedBuilder(
+      animation: glow,
+      builder: (context, child) => DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: tokens.accent.withValues(alpha: .12 + .28 * glow.value),
+              blurRadius: 6 + 14 * glow.value,
+              spreadRadius: 1 + 2 * glow.value,
+            ),
+          ],
+        ),
+        child: child,
+      ),
+      child: card,
     );
   }
 }

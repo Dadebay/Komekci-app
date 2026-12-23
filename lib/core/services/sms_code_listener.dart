@@ -9,7 +9,7 @@ import 'package:smart_auth/smart_auth.dart';
 /// Android: Google's SMS User Consent API. It needs no SMS permission and no
 /// special text in the message; when a message with a 4–10 character code
 /// arrives from a number that is not in the contacts, Android asks the user
-/// once "Allow Kömekçi to read this message?" and hands the text over. It
+/// once "Allow Kamat to read this message?" and hands the text over. It
 /// listens for up to 5 minutes.
 ///
 /// iOS has no such API — there the keyboard suggests the code above the

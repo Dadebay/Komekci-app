@@ -12,8 +12,7 @@ part 'permission_reminder_row.dart';
 
 enum _PermissionAction { later, allow, settings }
 
-/// Reminds signed-in users about missing permissions while the app is open.
-/// Closing the dialog starts a fresh 30-second wait.
+/// Reminds signed-in users about refused permissions, at most once per launch.
 class PermissionReminderHost extends StatefulWidget {
   const PermissionReminderHost({
     super.key,
@@ -26,13 +25,17 @@ class PermissionReminderHost extends StatefulWidget {
   final bool needsCalendar;
   final RequiredPermissions permissions;
 
+  /// Static because the home shell is rebuilt on navigation and sign-in.
+  @visibleForTesting
+  static bool checkedThisLaunch = false;
+
   @override
   State<PermissionReminderHost> createState() => _PermissionReminderHostState();
 }
 
 class _PermissionReminderHostState extends State<PermissionReminderHost>
     with WidgetsBindingObserver {
-  static const _interval = Duration(seconds: 30);
+  static const _delay = Duration(seconds: 30);
   Timer? _timer;
   bool _checking = false;
   bool _foreground = false;
@@ -54,21 +57,23 @@ class _PermissionReminderHostState extends State<PermissionReminderHost>
 
   void _schedule() {
     _timer?.cancel();
-    if (!_foreground || !mounted) return;
-    _timer = Timer(_interval, () => unawaited(_check()));
+    if (PermissionReminderHost.checkedThisLaunch || !_canPrompt) return;
+    _timer = Timer(_delay, () => unawaited(_check()));
   }
 
   bool get _canPrompt => mounted && _foreground;
 
   Future<void> _check() async {
-    if (_checking) return;
+    if (_checking || PermissionReminderHost.checkedThisLaunch) return;
     _checking = true;
     try {
       if (!_canPrompt) return;
       final missing = await widget.permissions.missing(
         needsCalendar: widget.needsCalendar,
       );
-      if (!_canPrompt || !missing.any) return;
+      if (!_canPrompt) return;
+      PermissionReminderHost.checkedThisLaunch = true;
+      if (!missing.any) return;
       final action = await _showReminder(missing);
       if (!mounted) return;
       switch (action) {

@@ -94,7 +94,8 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The user texts the code in the challenge to the number it names.
+  /// The server texts a code to [phone]; null means a review account was
+  /// signed in directly.
   Future<SmsOtpChallenge?> requestSmsOtp(
     String phone, {
     String purpose = 'login',
@@ -129,12 +130,11 @@ class AuthProvider extends ChangeNotifier {
     return challenge;
   }
 
-  /// One poll of the SMS verification. On `verified` the account is loaded and the
-  /// app switches to its role.
-  Future<SmsOtpState> pollSmsOtp(SmsOtpChallenge challenge) async {
-    final state = await _auth.pollSmsOtp(challenge);
-    if (state == SmsOtpState.verified) await refreshMe();
-    return state;
+  /// Confirms the texted code, then loads the account and switches to its
+  /// role.
+  Future<Me> verifySmsOtp(SmsOtpChallenge challenge, String code) async {
+    await _auth.verifySmsOtp(challenge, code);
+    return refreshMe();
   }
 
   Future<Me> refreshMe() async {

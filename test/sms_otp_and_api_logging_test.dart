@@ -8,7 +8,6 @@ import 'package:komekci/core/network/api_client.dart';
 import 'package:komekci/core/network/api_exception.dart';
 import 'package:komekci/core/network/api_logger.dart';
 import 'package:komekci/core/network/token_store.dart';
-import 'package:komekci/data/repositories/auth_repository.dart';
 
 void main() {
   test('temporary refresh rejection keeps the saved session', () async {
@@ -35,40 +34,6 @@ void main() {
     expect(api.hasSession, isTrue);
     expect((await tokens.read())?.refresh, 'valid');
     expect(expiredCallbacks, 0);
-  });
-
-  test('SMS challenge rejects missing required fields and invalid expiry', () {
-    final response = <String, dynamic>{
-      'verification_id': 'verification-1',
-      'poll_secret': 'secret-1',
-      'otp': '123456',
-      'sms_destination': '+99361000000',
-      'expires_in': 180,
-    };
-
-    expect(SmsOtpChallenge.fromJson(response).otp, '123456');
-    expect(SmsOtpChallenge.fromJson(response).pollSeconds, 2);
-    expect(
-      SmsOtpChallenge.fromJson({...response, 'poll_seconds': 5}).pollSeconds,
-      5,
-    );
-    for (final key in [
-      'verification_id',
-      'poll_secret',
-      'otp',
-      'sms_destination',
-    ]) {
-      final invalid = Map<String, dynamic>.of(response)..remove(key);
-      expect(() => SmsOtpChallenge.fromJson(invalid), throwsFormatException);
-    }
-    expect(
-      () => SmsOtpChallenge.fromJson({...response, 'expires_in': 0}),
-      throwsFormatException,
-    );
-    expect(
-      () => SmsOtpChallenge.fromJson({...response, 'poll_seconds': 0}),
-      throwsFormatException,
-    );
   });
 
   test('API diagnostics omit query values and response data', () {

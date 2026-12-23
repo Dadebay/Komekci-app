@@ -7,18 +7,18 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen>
-    with TickerProviderStateMixin {
-  late final AnimationController _entrance = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1500),
-  )..forward();
+    with SingleTickerProviderStateMixin {
   late final AnimationController _ambient = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2200),
   )..repeat();
   bool _isOnline = true;
   AppTranslation _status = AppStrings.splashChecking;
-  Timer? _minimumTimer;
+  final _intro = VideoPlayerController.asset(
+    'assets/videos/splash_intro.mp4',
+    // The video is silent; don't stop the user's music on every launch.
+    videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+  );
 
   @override
   void initState() {
@@ -33,13 +33,30 @@ class _SplashScreenState extends State<SplashScreen>
     final auth = context.read<AuthProvider>();
     final serviceReminder = context.read<MasterServiceReminderScheduler>();
     final requestedLocale = language.language;
-    final result = await Future.wait<Object?>([
-      Connectivity().checkConnectivity(),
-      _minimumDuration(),
-      settings.load(locale: language.language),
-      auth.restoreSession(),
-    ]);
-    final restore = result[3] as SessionRestore;
+    final intro = _playIntro();
+    late SessionRestore restore;
+    // The public settings call doubles as the server ping: stay here until it
+    // answers. A master with saved data still gets in (offline mode).
+    while (true) {
+      final result = await Future.wait<Object?>([
+        settings.load(locale: language.language),
+        auth.restoreSession(),
+      ]);
+      if (!mounted) return;
+      restore = result[1] as SessionRestore;
+      if (restore == SessionRestore.signedIn ||
+          (settings.loaded && restore == SessionRestore.none)) {
+        break;
+      }
+      setState(() {
+        _isOnline = false;
+        _status = AppStrings.splashServerUnavailable;
+      });
+      await Future<void>.delayed(const Duration(seconds: 3));
+      if (!mounted) return;
+    }
+    await intro;
+    if (!mounted) return;
     // The backend decides which languages exist; don't leave the app on one
     // it has switched off.
     if (settings.locales.isNotEmpty &&
@@ -57,8 +74,7 @@ class _SplashScreenState extends State<SplashScreen>
         theme.select(settings.themes.first);
       }
     }
-    final networks = result.first as List<ConnectivityResult>;
-    _isOnline = networks.any((value) => value != ConnectivityResult.none);
+    _isOnline = settings.loaded;
     // A tapped notification's launch payload is local even if connectivity is
     // gone by the time the app opens.
     await _initializeFirebase();
@@ -110,6 +126,7 @@ class _SplashScreenState extends State<SplashScreen>
     }
     await Future<void>.delayed(const Duration(milliseconds: 450));
     if (!mounted) return;
+    _splashVisible.value = false;
     Navigator.pushReplacement(
       context,
       pageRoute(me == null ? const LanguageScreen() : homeForAccount(me)),
@@ -117,23 +134,27 @@ class _SplashScreenState extends State<SplashScreen>
     _chatPushReady = me != null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _openChatPushIfReady();
-      _openEarlierOfferIfReady();
+      _openClientPushIfReady();
     });
   }
 
-  Future<void> _minimumDuration() {
-    final completer = Completer<void>();
-    _minimumTimer = Timer(
-      const Duration(milliseconds: 3500),
-      completer.complete,
-    );
-    return completer.future;
+  /// Completes when the intro has played once; a video that can't play must
+  /// never keep the app closed.
+  Future<void> _playIntro() async {
+    try {
+      await _intro.initialize().timeout(const Duration(seconds: 3));
+      if (!mounted) return;
+      setState(() {});
+      await _intro.play();
+      await Future<void>.delayed(_intro.value.duration);
+    } catch (error) {
+      debugPrint('Splash video failed: $error');
+    }
   }
 
   @override
   void dispose() {
-    _minimumTimer?.cancel();
-    _entrance.dispose();
+    _intro.dispose();
     _ambient.dispose();
     super.dispose();
   }
@@ -141,82 +162,31 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     final language = context.watch<LanguageProvider>().language;
-    // Keep the splash's warm background and load animation around the
-    // supplied KÖMEKÇI mark, independent of the selected app theme.
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(0, -.2),
-            radius: 1.05,
-            colors: [Color(0xffF8E9CD), Color(0xffFBFAF7)],
-          ),
-        ),
-        child: AnimatedBuilder(
-          animation: Listenable.merge([_entrance, _ambient]),
-          builder: (_, _) {
-            final pulse = .86 + (_ambient.value * .14);
-            return SafeArea(
+      // The video's own background, so its edges never show.
+      backgroundColor: Colors.white,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (_intro.value.isInitialized)
+            Semantics(
+              label: 'KAMAT',
+              image: true,
+              child: FittedBox(
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox.fromSize(
+                  size: _intro.value.size,
+                  child: VideoPlayer(_intro),
+                ),
+              ),
+            ),
+          AnimatedBuilder(
+            animation: _ambient,
+            builder: (_, _) => SafeArea(
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  const Spacer(flex: 3),
-                  Opacity(
-                    opacity: Curves.easeOut.transform(
-                      (_entrance.value * 2).clamp(0, 1),
-                    ),
-                    child: Transform.scale(
-                      scale: .72 + (_entrance.value * .28),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Container(
-                            width: 218 * pulse,
-                            height: 218 * pulse,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: gold.withValues(alpha: .11),
-                            ),
-                          ),
-                          Container(
-                            width: 184,
-                            height: 184,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(40),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: ink.withValues(alpha: .16),
-                                  blurRadius: 22,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(40),
-                              child: Image.asset(
-                                'assets/images/splash_logo.png',
-                                fit: BoxFit.cover,
-                                filterQuality: FilterQuality.high,
-                                semanticLabel: 'KÖMEKÇI',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Opacity(
-                    opacity: ((_entrance.value - .45) * 1.8).clamp(0, 1),
-                    child: Text(
-                      AppStrings.coreServiceAppointments.select(language),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        letterSpacing: 1.8,
-                        color: Colors.black54,
-                      ),
-                    ),
-                  ),
-                  const Spacer(flex: 3),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 46),
                     child: Column(
@@ -262,11 +232,13 @@ class _SplashScreenState extends State<SplashScreen>
                               size: 15,
                             ),
                             const SizedBox(width: 7),
-                            Text(
-                              _status.select(language),
-                              style: const TextStyle(
-                                color: Colors.black54,
-                                fontSize: 12,
+                            Flexible(
+                              child: Text(
+                                _status.select(language),
+                                style: const TextStyle(
+                                  color: Colors.black54,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                           ],
@@ -277,9 +249,9 @@ class _SplashScreenState extends State<SplashScreen>
                   const SizedBox(height: 38),
                 ],
               ),
-            );
-          },
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }

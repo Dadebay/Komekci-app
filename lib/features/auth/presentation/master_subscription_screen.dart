@@ -165,7 +165,7 @@ class _MasterSubscriptionScreenState extends State<MasterSubscriptionScreen> {
                 _PaymentMethodTile(
                   icon: Icons.credit_card_outlined,
                   title: AppStrings.authBankCard.select(language),
-                  subtitle: 'Halkbank, Rysgal, Senagat',
+                  subtitle: AppStrings.authBankCardBanks.select(language),
                   selected: !byPhone,
                   compact: !widget.onboarding,
                   onTap: () => setState(() => _payByPhone = false),
@@ -173,6 +173,23 @@ class _MasterSubscriptionScreenState extends State<MasterSubscriptionScreen> {
                 if (widget.onboarding) ...[
                   const SizedBox(height: 20),
                   _HowBalanceWorks(fee: fee, cur: cur),
+                ],
+                // An unpaid master cannot reach the cabinet, where this
+                // action normally lives.
+                if (widget.onLeave != null) ...[
+                  const SizedBox(height: 12),
+                  Center(
+                    child: TextButton(
+                      onPressed: () => _confirmDeleteAccount(context),
+                      child: Text(
+                        AppStrings.profileDeleteAccount.select(language),
+                        style: TextStyle(
+                          color: tokens.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ],
             ),

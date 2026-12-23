@@ -40,6 +40,7 @@ class ApiLogger {
     int? status,
     List<int>? body,
     String? failure,
+    Object? cause,
   }) {
     if (!enabled) return;
     final color = _color(status);
@@ -52,6 +53,13 @@ class ApiLogger {
       '${target.replaceFirst('/api', '').padRight(34)} ${elapsed.inMilliseconds} ms'
       '${code == null ? '' : '  $code'}$_reset',
     );
+    // Transport failures (TLS, DNS, timeout) print their full cause: no body or headers in it.
+    if (cause != null) {
+      // ignore: avoid_print
+      print(
+        '$color   ↳ ${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}  ${cause.runtimeType}: $cause$_reset',
+      );
+    }
   }
 
   static String? _errorCode(int? status, List<int>? body) {

@@ -11,8 +11,9 @@ class LocalNotificationsService {
 
   /// A channel's sound is fixed once Android creates it, so changing the
   /// sound needs a new id. Also named in AndroidManifest.xml for FCM.
-  static const _channelId = 'komekci_alerts';
+  static const _channelId = 'komekci_alerts_v2';
   static const _sound = RawResourceAndroidNotificationSound('komekci_alert');
+  static const _iosSound = 'komekci_alert.caf';
   static const _channel = AndroidNotificationChannel(
     _channelId,
     'Appointment notifications',
@@ -61,6 +62,12 @@ class LocalNotificationsService {
           AndroidFlutterLocalNotificationsPlugin
         >()
         ?.deleteNotificationChannel('komekci_appointments');
+    // `komekci_alerts` was frozen with the previous sound; v2 carries the new one.
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.deleteNotificationChannel('komekci_alerts');
   }
 
   Future<String?> notificationLaunchPayload() async {
@@ -88,7 +95,7 @@ class LocalNotificationsService {
               'komekci_notification_logo',
             ),
           ),
-          iOS: DarwinNotificationDetails(),
+          iOS: DarwinNotificationDetails(sound: _iosSound),
         ),
         payload: payload,
       );
@@ -199,7 +206,7 @@ class LocalNotificationsService {
           priority: Priority.high,
           largeIcon: DrawableResourceAndroidBitmap('komekci_notification_logo'),
         ),
-        iOS: DarwinNotificationDetails(),
+        iOS: DarwinNotificationDetails(sound: _iosSound),
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       payload: payload,

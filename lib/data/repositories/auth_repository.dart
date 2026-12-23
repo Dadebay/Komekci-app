@@ -44,55 +44,24 @@ class RegistrationData {
   final List<String> otherLinks;
 }
 
-/// What `POST /v1/auth/otp/request` returns: the code the user must SMS to
-/// [smsDestination], and the secret needed to poll for the result.
+/// A code the server has texted to [phone]. The user types it (or Android
+/// reads it from the SMS) and the app confirms it with `POST /auth/otp/verify`.
 class SmsOtpChallenge {
   const SmsOtpChallenge({
-    required this.verificationId,
-    required this.pollSecret,
-    required this.otp,
-    required this.smsDestination,
-    required this.expiresIn,
-    this.pollSeconds = 2,
+    required this.phone,
+    required this.role,
+    this.retryAfter = 60,
   });
-  final String verificationId;
-  final String pollSecret;
-  final String otp;
-  final String smsDestination;
 
-  /// Seconds the code stays valid (180).
-  final int expiresIn;
-  final int pollSeconds;
+  /// `+993XXXXXXXX`.
+  final String phone;
 
-  factory SmsOtpChallenge.fromJson(Map<String, dynamic> json) {
-    String requiredString(String key) {
-      final value = json[key];
-      if (value is! String || value.trim().isEmpty) {
-        throw FormatException('Missing SMS verification field: $key');
-      }
-      return value;
-    }
+  /// `client` or `master`; becomes the active mode on verify.
+  final String role;
 
-    final expiresIn = parseIntOrNull(json['expires_in']) ?? 180;
-    if (expiresIn <= 0) {
-      throw const FormatException('Invalid SMS verification expiry');
-    }
-    final pollSeconds = parseIntOrNull(json['poll_seconds']) ?? 2;
-    if (pollSeconds <= 0) {
-      throw const FormatException('Invalid SMS verification poll interval');
-    }
-    return SmsOtpChallenge(
-      verificationId: requiredString('verification_id'),
-      pollSecret: requiredString('poll_secret'),
-      otp: requiredString('otp'),
-      smsDestination: requiredString('sms_destination'),
-      expiresIn: expiresIn,
-      pollSeconds: pollSeconds,
-    );
-  }
+  /// Seconds before another code may be requested.
+  final int retryAfter;
 }
-
-enum SmsOtpState { pending, verified, failed, expired }
 
 /// `/auth/*` — sign-up, SMS code sign-in and token handling.
 class AuthRepository {
@@ -169,27 +138,44 @@ class AuthRepository {
     }
   }
 
-  /// SMS verification, step 1: the user texts the returned code to
-  /// `smsDestination`. [purpose] is `login` or `register`. [role] is sent
-  /// explicitly for registration and login. Omit it when signing in to an
-  /// existing account whose role is unknown, so the server preserves its role.
+  /// SMS verification, step 1: the server texts a six-digit code to [phone].
+  /// [purpose] is `login` or `register`. [role] defaults to `client`: a
+  /// master registered in the app also holds the client role.
   ///
   /// Returns null only when the server supplies a token pair for one of the
-  /// two review accounts. Every other number must receive a challenge.
+  /// two review accounts. Every other number must confirm a code.
   Future<SmsOtpChallenge?> requestSmsOtp(
     String phone, {
     String purpose = 'login',
     String? role,
   }) async {
-    final request = {'phone': phone, 'purpose': purpose};
-    if (role != null) request['role'] = role;
-    final body = asMap(
-      await _api.post('/v1/auth/otp/request', json: request, auth: false),
-    );
-    if (body['verification_id'] is! String) {
+    final effectiveRole = role ?? 'client';
+    final dynamic response;
+    try {
+      response = await _api.post(
+        '/v1/auth/otp/request',
+        json: {'phone': phone, 'purpose': purpose, 'role': effectiveRole},
+        auth: false,
+      );
+    } on ApiException catch (e) {
+      // Registration already texted a code; the immediate request lands in
+      // the resend pause. That code is still the one to enter.
+      if (purpose == 'register' &&
+          e.code == ApiErrors.rateLimited &&
+          e.retryAfterSeconds != null) {
+        return SmsOtpChallenge(
+          phone: phone,
+          role: effectiveRole,
+          retryAfter: e.retryAfterSeconds!,
+        );
+      }
+      rethrow;
+    }
+    final body = asMap(response);
+    // A sent code wins over any tokens in the same answer.
+    if (body['status'] != 'otp_sent' || body['success'] == false) {
       if (testAccountRole(phone) != null &&
           body['success'] != false &&
-          body['authenticated'] != false &&
           body['access_token'] is String &&
           (body['access_token'] as String).trim().isNotEmpty &&
           body['refresh_token'] is String &&
@@ -198,49 +184,29 @@ class AuthRepository {
         return null;
       }
       _rejectSessionWithoutCode(body);
+      throw const FormatException('The server did not confirm the SMS code');
     }
-    return SmsOtpChallenge.fromJson(body);
+    return SmsOtpChallenge(
+      phone: phone,
+      role: effectiveRole,
+      retryAfter: parseIntOrNull(body['retry_after']) ?? 60,
+    );
   }
 
-  /// Polls for the SMS at the challenge's interval. Only `verified` stores
-  /// tokens. Terminal server errors retain their message as an [ApiException].
-  Future<SmsOtpState> pollSmsOtp(SmsOtpChallenge challenge) async {
-    final dynamic body;
-    try {
-      body = await _api.post(
-        '/v1/auth/otp/status',
-        json: {
-          'verification_id': challenge.verificationId,
-          'poll_secret': challenge.pollSecret,
-        },
+  /// SMS verification, step 2: only the server checks [code]. Stores the
+  /// session; `OTP_INVALID` / `OTP_EXPIRED` come back as [ApiException].
+  Future<void> verifySmsOtp(SmsOtpChallenge challenge, String code) async {
+    final body = asMap(
+      await _api.post(
+        '/auth/otp/verify',
+        json: {'phone': challenge.phone, 'role': challenge.role, 'code': code},
         auth: false,
-      );
-    } on ApiException catch (e) {
-      if (e.details['status'] == 'expired') return SmsOtpState.expired;
-      rethrow;
+      ),
+    );
+    if (body['access_token'] is! String || body['refresh_token'] is! String) {
+      throw const FormatException('Verify answered without a session');
     }
-    final map = asMap(body);
-    switch (map['status']) {
-      case 'verified':
-        if (map['success'] == false ||
-            map['access_token'] is! String ||
-            (map['access_token'] as String).trim().isEmpty ||
-            map['refresh_token'] is! String ||
-            (map['refresh_token'] as String).trim().isEmpty) {
-          return SmsOtpState.failed;
-        }
-        await _api.saveSession(AuthTokens.fromJson(map), newAccount: true);
-        return SmsOtpState.verified;
-      case 'expired':
-        return SmsOtpState.expired;
-      case 'failed':
-        if (map['message'] is String) {
-          throw ApiException.fromBody(200, map);
-        }
-        return SmsOtpState.failed;
-      default:
-        return SmsOtpState.pending;
-    }
+    await _api.saveSession(AuthTokens.fromJson(body), newAccount: true);
   }
 
   /// Revokes the refresh token and forgets the session locally, even if the

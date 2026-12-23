@@ -38,32 +38,39 @@ class DeviceRequiredPermissions implements RequiredPermissions {
     final calendarStatus = needsCalendar
         ? await DeviceCalendar.instance.hasPermissions()
         : CalendarPermissionStatus.granted;
+    // Permissions never asked for are left to the system prompt: notifications
+    // at launch, calendar when a booking is saved. Only refusals are reported.
     return MissingAppPermissions(
       notifications:
+          notificationStatus != AuthorizationStatus.notDetermined &&
           notificationStatus != AuthorizationStatus.authorized &&
           notificationStatus != AuthorizationStatus.provisional,
       // Write-only access cannot reconcile moved or cancelled bookings.
-      calendar: calendarStatus != CalendarPermissionStatus.granted,
+      calendar:
+          calendarStatus != CalendarPermissionStatus.granted &&
+          calendarStatus != CalendarPermissionStatus.notDetermined,
     );
   }
 
   @override
   Future<void> request(MissingAppPermissions permissions) async {
+    // After a permanent denial the system shows no dialog, so "Allow" would
+    // appear to do nothing; send the user to the app settings instead.
+    var refused = false;
     if (permissions.notifications) {
       await FirebaseMessagingService.requestNotificationPermission();
-      // After a permanent denial the system shows no dialog, so "Allow" would
-      // appear to do nothing; send the user to the app settings instead.
       final status =
           (await FirebaseMessaging.instance.getNotificationSettings())
               .authorizationStatus;
-      if (status != AuthorizationStatus.authorized &&
-          status != AuthorizationStatus.provisional) {
-        await openAppSettings();
-      }
+      refused =
+          status != AuthorizationStatus.authorized &&
+          status != AuthorizationStatus.provisional;
     }
     if (permissions.calendar) {
-      await DeviceCalendar.instance.requestPermissions();
+      final status = await DeviceCalendar.instance.requestPermissions();
+      refused = refused || status != CalendarPermissionStatus.granted;
     }
+    if (refused) await openAppSettings();
   }
 
   @override

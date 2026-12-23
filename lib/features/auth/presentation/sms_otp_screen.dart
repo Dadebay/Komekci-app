@@ -1,8 +1,9 @@
 part of '../../../app/komekci_app.dart';
 
-/// SMS verification: the user texts the shown six-digit code to the
-/// number the server names, and the app polls at the server's interval until it has
-/// seen that SMS. On success the whole stack is replaced by [nextBuilder].
+/// SMS verification: the server texts a six-digit code to [phone]. The user
+/// types it, or Android reads it from the SMS (User Consent, no SMS
+/// permission) and fills it in. On success the whole stack is replaced by
+/// [nextBuilder].
 class SmsOtpScreen extends StatefulWidget {
   const SmsOtpScreen({
     super.key,
@@ -27,120 +28,78 @@ class SmsOtpScreen extends StatefulWidget {
 }
 
 class _SmsOtpScreenState extends State<SmsOtpScreen> {
-  static const _resendAfter = 60;
+  static const _codeLength = 6;
 
   late SmsOtpChallenge _challenge = widget.challenge;
-  Timer? _poll;
+  final _codeController = TextEditingController();
+  final _sms = const SmsCodeListener();
   Timer? _clock;
-  bool _polling = false;
+  bool _verifying = false;
   bool _resending = false;
-  bool _expired = false;
-  int _failedPolls = 0;
-  int _secondsLeft = 0;
   int _resendSecondsLeft = 0;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _start();
+    _startCountdown(_challenge.retryAfter);
+    _listenForSms();
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
+    _sms.cancel();
     _clock?.cancel();
+    _codeController.dispose();
     super.dispose();
   }
 
-  void _start() {
-    _expired = false;
-    _failedPolls = 0;
-    _resendSecondsLeft = _resendAfter;
-    _secondsLeft = _challenge.expiresIn;
-    _poll?.cancel();
+  void _startCountdown(int seconds) {
     _clock?.cancel();
-    _poll = Timer.periodic(
-      Duration(seconds: _challenge.pollSeconds),
-      (_) => _check(),
-    );
-    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+    _resendSecondsLeft = max(0, seconds);
+    if (_resendSecondsLeft == 0) return;
+    _clock = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return;
       setState(() {
         if (_resendSecondsLeft > 0) _resendSecondsLeft -= 1;
-        if (_secondsLeft > 0) _secondsLeft -= 1;
-        if (_secondsLeft == 0 && !_expired) {
-          _expired = true;
-          _poll?.cancel();
-        }
+        if (_resendSecondsLeft == 0) timer.cancel();
       });
     });
   }
 
-  void _stop() {
-    _poll?.cancel();
-    _clock?.cancel();
+  /// Android: fills in and submits the code from the incoming SMS.
+  Future<void> _listenForSms() async {
+    await _sms.cancel();
+    final code = await _sms.listen();
+    if (!mounted || code == null || _verifying) return;
+    _codeController.text = code;
+    await _verify();
   }
 
-  Future<void> _check() async {
-    if (_polling || _resending || _expired || !mounted) return;
-    _polling = true;
+  Future<void> _verify() async {
+    final code = _codeController.text.trim();
+    if (_verifying || code.length != _codeLength) return;
     final auth = context.read<AuthProvider>();
     final language = context.read<LanguageProvider>().language;
-    final challenge = _challenge;
+    setState(() {
+      _verifying = true;
+      _error = null;
+    });
     try {
-      final state = await auth.pollSmsOtp(challenge);
-      // A resend may have replaced the challenge while this poll was in flight.
-      if (!mounted || challenge != _challenge) return;
-      switch (state) {
-        case SmsOtpState.pending:
-          if (_failedPolls != 0 || _error != null) {
-            setState(() {
-              _failedPolls = 0;
-              _error = null;
-            });
-          }
-        case SmsOtpState.verified:
-          await _finishSignIn(auth.me!);
-        case SmsOtpState.expired:
-          _poll?.cancel();
-          setState(() {
-            _expired = true;
-            _error = null;
-          });
-        case SmsOtpState.failed:
-          _poll?.cancel();
-          setState(() {
-            _expired = true;
-            _error = AppStrings.authCouldNotVerifyNoAccount.select(language);
-          });
-      }
+      final me = await auth.verifySmsOtp(_challenge, code);
+      await _finishSignIn(me);
     } catch (error) {
-      if (!mounted || challenge != _challenge) return;
-      if (error is ApiException &&
-          (error.statusCode == 404 ||
-              error.details['status'] == 'failed' ||
-              error.details['status'] == 'expired')) {
-        _poll?.cancel();
-        setState(() {
-          _expired = true;
-          _error = error.message;
-        });
-        return;
-      }
-      // One dropped poll is normal on a weak connection; say something only
-      // when they keep failing.
-      _failedPolls += 1;
-      if (_failedPolls >= 3) {
-        setState(() => _error = apiErrorMessage(error, language));
-      }
-    } finally {
-      _polling = false;
+      if (!mounted) return;
+      setState(() {
+        _verifying = false;
+        _error = apiErrorMessage(error, language);
+      });
     }
   }
 
   Future<void> _finishSignIn(Me me) async {
-    _stop();
+    await _sms.cancel();
+    _clock?.cancel();
     if (widget.onVerified case final onVerified?) {
       try {
         await onVerified(me);
@@ -154,8 +113,9 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
     ).pushAndRemoveUntil(pageRoute(widget.nextBuilder(me)), (_) => false);
   }
 
+  /// One tap, one request: the button stays off until `retry_after` passes.
   Future<void> _resend() async {
-    if (_resending || _polling || _resendSecondsLeft > 0) return;
+    if (_resending || _verifying || _resendSecondsLeft > 0) return;
     final auth = context.read<AuthProvider>();
     final language = context.read<LanguageProvider>().language;
     setState(() {
@@ -166,64 +126,37 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
       final next = await auth.requestSmsOtp(
         widget.phone,
         purpose: widget.purpose,
-        role: widget.role,
+        role: widget.role ?? _challenge.role,
       );
       if (!mounted) return;
       if (next == null) {
         await _finishSignIn(auth.me!);
         return;
       }
+      _codeController.clear();
       setState(() {
         _challenge = next;
         _resending = false;
       });
-      _start();
+      _startCountdown(next.retryAfter);
+      _listenForSms();
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _resending = false;
         _error = apiErrorMessage(error, language);
         if (error is ApiException && error.retryAfterSeconds != null) {
-          _resendSecondsLeft = max(0, error.retryAfterSeconds!);
+          _startCountdown(error.retryAfterSeconds!);
         }
       });
     }
   }
 
-  Future<void> _openSmsApp() async {
-    final uri = Uri(
-      scheme: 'sms',
-      path: _challenge.smsDestination,
-      queryParameters: {'body': _challenge.otp},
-    );
-    try {
-      if (await launchUrl(uri)) return;
-    } catch (_) {}
-    if (!mounted) return;
-    _copy(_challenge.otp);
-  }
-
-  void _copy(String value) {
-    final language = context.read<LanguageProvider>().language;
-    Clipboard.setData(ClipboardData(text: value));
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 1),
-          content: Text(AppStrings.authCopied.select(language)),
-        ),
-      );
-  }
-
-  String get _countdown =>
-      '${(_secondsLeft ~/ 60).toString().padLeft(2, '0')}:${(_secondsLeft % 60).toString().padLeft(2, '0')}';
-
   @override
   Widget build(BuildContext context) {
     final language = context.watch<LanguageProvider>().language;
     final tokens = context.appTokens;
-    final canResend = _resendSecondsLeft == 0;
+    final canResend = _resendSecondsLeft == 0 && !_resending && !_verifying;
 
     return Scaffold(
       backgroundColor: tokens.surface,
@@ -251,8 +184,14 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              Text(
-                AppStrings.authSendTheCodeBelowBy.select(language),
+              Text.rich(
+                _boldPhone(
+                  AppStrings.profileEnterThe6DigitCode(
+                    displayPhone(widget.phone),
+                  ).select(language),
+                  displayPhone(widget.phone),
+                  tokens.textPrimary,
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: tokens.textSecondary,
@@ -260,89 +199,62 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
                   height: 1.4,
                 ),
               ),
-              const SizedBox(height: 22),
-              _SmsInfoCard(
-                label: AppStrings.authCode.select(language),
-                value: _challenge.otp,
-                big: true,
-                dimmed: _expired,
-                onCopy: () => _copy(_challenge.otp),
-              ),
-              const SizedBox(height: 12),
-              _SmsInfoCard(
-                label: AppStrings.authSendTo.select(language),
-                value: _challenge.smsDestination,
-                onCopy: () => _copy(_challenge.smsDestination),
-              ),
-              const SizedBox(height: 22),
-              if (_error != null) ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    AppIcon(
-                      Icons.error_outline,
-                      size: 15,
-                      color: tokens.danger,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12.5, color: tokens.danger),
-                      ),
+              const SizedBox(height: 26),
+              // Same boxed code field as the Yaka app.
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: tokens.surfaceElevated,
+                  border: Border.all(color: tokens.border),
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: .04),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-              ],
-              if (_expired && _error == null)
-                Text(
-                  AppStrings.authTheCodeHasExpired.select(language),
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.textSecondary,
-                  ),
-                )
-              else if (!_expired)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: tokens.surfaceElevated,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: tokens.accent,
-                        ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppStrings.authCode.select(language),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: tokens.textPrimary,
                       ),
-                      const SizedBox(width: 10),
+                    ),
+                    const SizedBox(height: 16),
+                    _CodeBoxes(
+                      controller: _codeController,
+                      length: _codeLength,
+                      enabled: !_verifying,
+                      hasError: _error != null,
+                      onChanged: (value) {
+                        if (_error != null) setState(() => _error = null);
+                        if (value.length == _codeLength) _verify();
+                      },
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 10),
                       Text(
-                        AppStrings.authWaitingForSms(
-                          _countdown,
-                        ).select(language),
+                        _error!,
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: tokens.textSecondary,
                           fontWeight: FontWeight.w600,
+                          color: tokens.danger,
                         ),
                       ),
                     ],
-                  ),
+                  ],
                 ),
-              const SizedBox(height: 8),
+              ),
+              const SizedBox(height: 14),
               TextButton.icon(
-                onPressed: canResend && !_resending ? _resend : null,
+                onPressed: canResend ? _resend : null,
                 icon: AppIcon(
                   Icons.refresh,
                   size: 18,
@@ -351,7 +263,7 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
                 label: Text(
                   _resending
                       ? AppStrings.authSending.select(language)
-                      : canResend
+                      : _resendSecondsLeft == 0
                       ? AppStrings.authGetANewCode.select(language)
                       : AppStrings.authNewCodeInS(
                           _resendSecondsLeft,
@@ -370,11 +282,9 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 14),
           child: PrimaryButton(
-            label:
-                (_expired ? AppStrings.authGetANewCode : AppStrings.authSendSms)
-                    .select(language),
-            loading: _resending,
-            onTap: _expired ? _resend : _openSmsApp,
+            label: AppStrings.profileConfirm.select(language),
+            loading: _verifying,
+            onTap: _verify,
           ),
         ),
       ),
@@ -382,62 +292,123 @@ class _SmsOtpScreenState extends State<SmsOtpScreen> {
   }
 }
 
-class _SmsInfoCard extends StatelessWidget {
-  const _SmsInfoCard({
-    required this.label,
-    required this.value,
-    required this.onCopy,
-    this.big = false,
-    this.dimmed = false,
+/// The sentence with the phone number in bold; the number sits at a
+/// different place in each language, so split around it.
+TextSpan _boldPhone(String text, String phone, Color color) {
+  final parts = text.split(phone);
+  return TextSpan(
+    children: [
+      for (var i = 0; i < parts.length; i++) ...[
+        if (i > 0)
+          TextSpan(
+            text: phone,
+            style: TextStyle(fontWeight: FontWeight.w800, color: color),
+          ),
+        TextSpan(text: parts[i]),
+      ],
+    ],
+  );
+}
+
+/// Six separate boxes over one invisible field, so typing, paste and the
+/// iOS one-time-code suggestion all keep working.
+class _CodeBoxes extends StatefulWidget {
+  const _CodeBoxes({
+    required this.controller,
+    required this.length,
+    required this.enabled,
+    required this.hasError,
+    required this.onChanged,
   });
-  final String label;
-  final String value;
-  final VoidCallback onCopy;
-  final bool big;
-  final bool dimmed;
+  final TextEditingController controller;
+  final int length;
+  final bool enabled;
+  final bool hasError;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_CodeBoxes> createState() => _CodeBoxesState();
+}
+
+class _CodeBoxesState extends State<_CodeBoxes> {
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
-      decoration: BoxDecoration(
-        color: tokens.surfaceElevated,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: tokens.border),
-      ),
-      child: Row(
+    return SizedBox(
+      height: 56,
+      child: Stack(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: widget.controller,
+            builder: (context, value, _) => Row(
               children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.textSecondary,
+                for (var i = 0; i < widget.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: tokens.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          width: 1.5,
+                          color: widget.hasError
+                              ? tokens.danger
+                              : i < value.text.length ||
+                                    (_focus.hasFocus && i == value.text.length)
+                              ? tokens.accent
+                              : tokens.border,
+                        ),
+                      ),
+                      child: Text(
+                        i < value.text.length ? value.text[i] : '',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          color: tokens.textPrimary,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: big ? 30 : 18,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: big ? 6 : .3,
-                    color: dimmed ? tokens.disabled : tokens.textPrimary,
-                    decoration: dimmed ? TextDecoration.lineThrough : null,
-                  ),
-                ),
+                ],
               ],
             ),
           ),
-          IconButton(
-            onPressed: onCopy,
-            icon: AppIcon(Icons.copy_rounded, size: 19, color: tokens.accent),
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0,
+              child: TextField(
+                controller: widget.controller,
+                focusNode: _focus,
+                autofocus: true,
+                enabled: widget.enabled,
+                keyboardType: TextInputType.number,
+                maxLength: widget.length,
+                showCursor: false,
+                enableInteractiveSelection: false,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                onChanged: widget.onChanged,
+                decoration: const InputDecoration(
+                  counterText: '',
+                  border: InputBorder.none,
+                ),
+              ),
+            ),
           ),
         ],
       ),

@@ -8,6 +8,9 @@ class GlobalSafeAreaWrapper extends StatelessWidget {
   final bool left;
   final bool right;
 
+  /// Painted behind the system navigation bar.
+  final Color barColor;
+
   const GlobalSafeAreaWrapper({
     super.key,
     required this.child,
@@ -19,18 +22,22 @@ class GlobalSafeAreaWrapper extends StatelessWidget {
     this.bottom = true,
     this.left = true,
     this.right = true,
+    this.barColor = Colors.black,
   });
 
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: _getSystemUiOverlayStyle(context),
-      child: SafeArea(
-        top: top,
-        bottom: bottom,
-        left: left,
-        right: right,
-        child: child,
+      child: ColoredBox(
+        color: barColor,
+        child: SafeArea(
+          top: top,
+          bottom: bottom,
+          left: left,
+          right: right,
+          child: child,
+        ),
       ),
     );
   }
@@ -40,9 +47,11 @@ class GlobalSafeAreaWrapper extends StatelessWidget {
       statusBarColor: Colors.black,
       statusBarIconBrightness: Brightness.dark,
       statusBarBrightness: Brightness.light,
-      systemNavigationBarColor: Colors.black,
-      systemNavigationBarDividerColor: Colors.black,
-      systemNavigationBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: barColor,
+      systemNavigationBarDividerColor: barColor,
+      systemNavigationBarIconBrightness: barColor == Colors.black
+          ? Brightness.light
+          : Brightness.dark,
       systemNavigationBarContrastEnforced: false,
     );
   }

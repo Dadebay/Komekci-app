@@ -22,6 +22,11 @@ import 'package:komekci/features/customers/application/customer_provider.dart';
 import 'package:komekci/features/notifications/application/master_booking_alert_controller.dart';
 import 'package:komekci/features/requests/application/connection_requests_provider.dart';
 import 'package:komekci/features/schedule/application/schedule_provider.dart';
+import 'package:komekci/core/services/device_registrar.dart';
+import 'package:komekci/data/repositories/auth_repository.dart';
+import 'package:komekci/features/auth/application/auth_provider.dart';
+import 'package:komekci/features/chat/application/support_unread_provider.dart';
+import 'package:komekci/features/chat/data/support_chat_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -87,8 +92,22 @@ Future<ConnectionRequestsProvider> _open(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => LanguageProvider()),
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(
+            api: api,
+            auth: AuthRepository(api),
+            meRepository: MeRepository(api),
+            devices: DeviceRegistrar(
+              MeRepository(api),
+              tokenSource: () async => null,
+            ),
+          ),
+        ),
         ChangeNotifierProvider(create: (_) => AppSettingsProvider()),
         ChangeNotifierProvider(create: (_) => MasterOfflineCache()),
+        ChangeNotifierProvider(
+          create: (_) => SupportUnreadProvider(SupportChatRepository(api)),
+        ),
         ChangeNotifierProvider(create: (_) => MasterBookingAlertController()),
         ChangeNotifierProvider(create: (_) => requests),
         ChangeNotifierProvider(create: (_) => CustomerProvider(repository)),
