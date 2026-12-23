@@ -104,7 +104,6 @@ flutter:
     - assets/images/role_client.jpg
     - assets/images/role_master.png
     - assets/videos/splash_intro.mp4
-    - shorebird.yaml
   fonts:
     - family: Gilroy
       fonts:
