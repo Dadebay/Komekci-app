@@ -15,6 +15,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
   Future<bool> _offerFreeMonth({bool afterService = false}) async {
     final language = context.read<LanguageProvider>().language;
+    final paymentsHidden = context.read<AppSettingsProvider>().paymentsHidden;
     return _showFreeMonthDialog(
       context,
       title: AppStrings.services1MonthFree.select(language),
@@ -24,12 +25,14 @@ class _ServicesScreenState extends State<ServicesScreen> {
       steps: afterService
           ? [
               AppStrings.servicesActivateTheFreeMonth.select(language),
-              AppStrings.servicesPaymentIsNeededAfterThe.select(language),
+              if (!paymentsHidden)
+                AppStrings.servicesPaymentIsNeededAfterThe.select(language),
             ]
           : [
               AppStrings.servicesActivateTheFreeMonth.select(language),
               AppStrings.servicesAddYourService.select(language),
-              AppStrings.servicesPaymentIsNeededAfterThe.select(language),
+              if (!paymentsHidden)
+                AppStrings.servicesPaymentIsNeededAfterThe.select(language),
             ],
       confirmLabel: AppStrings.servicesUseFreeMonth.select(language),
       cancelLabel: AppStrings.servicesLater.select(language),
@@ -57,7 +60,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
         }
       }
       if (!mounted) return;
-      if (promo?.needsTopup == true) {
+      // With payments hidden the server alone decides whether to accept it.
+      final paymentsHidden = context.read<AppSettingsProvider>().paymentsHidden;
+      if (promo?.needsTopup == true && !paymentsHidden) {
         await Navigator.push(
           context,
           pageRoute(const MasterSubscriptionScreen(onboarding: false)),
@@ -90,14 +95,15 @@ class _ServicesScreenState extends State<ServicesScreen> {
           if (error.code == ApiErrors.promoAlreadyUsed) {
             await billing.refresh();
             if (!mounted) return;
-            if (billing.promo?.needsTopup == true) {
+            if (billing.promo?.needsTopup == true && !paymentsHidden) {
               await Navigator.push(
                 context,
                 pageRoute(const MasterSubscriptionScreen(onboarding: false)),
               );
               return;
             }
-            if (billing.promo?.active != true &&
+            if (!paymentsHidden &&
+                billing.promo?.active != true &&
                 billing.promo?.paidAccess != true) {
               _showPromoError(error);
               return;

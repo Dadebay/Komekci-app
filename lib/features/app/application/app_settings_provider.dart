@@ -21,6 +21,12 @@ class AppSettingsProvider extends ChangeNotifier {
   /// True once the API answered at least once this session.
   bool get loaded => _loaded;
 
+  bool _paymentsHidden = false;
+
+  /// `simple_payment: true` on the server: no payment, balance or
+  /// subscription UI anywhere. Shown until the server says otherwise.
+  bool get paymentsHidden => _paymentsHidden;
+
   double get subscriptionPrice => _settings.subscriptionPrice;
 
   /// Whole-currency monthly fee, for the top-up/coverage maths.
@@ -70,6 +76,7 @@ class AppSettingsProvider extends ChangeNotifier {
   /// Never throws: on failure the current (fallback) settings stay in place.
   Future<void> load({AppLanguage locale = AppLanguage.tk}) async {
     final generation = ++_loadGeneration;
+    final simplePayment = loadSimplePayment();
     try {
       final settings = await _repository.fetchPublic(locale: locale.name);
       if (generation != _loadGeneration) return;
@@ -84,5 +91,20 @@ class AppSettingsProvider extends ChangeNotifier {
         notifyListeners();
       }
     }
+    await simplePayment;
+  }
+
+  /// Never throws: on failure the last value the server sent stays in place.
+  Future<void> loadSimplePayment() async {
+    bool? hidden;
+    try {
+      hidden = await _repository.fetchSimplePayment();
+    } catch (error) {
+      debugPrint('Simple payment request failed: $error');
+      hidden = await _repository.cachedSimplePayment();
+    }
+    if (hidden == null || hidden == _paymentsHidden) return;
+    _paymentsHidden = hidden;
+    notifyListeners();
   }
 }

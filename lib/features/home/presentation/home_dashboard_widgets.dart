@@ -103,24 +103,27 @@ class _DashboardHero extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Flexible(
-                          child: Align(
-                            alignment: Alignment.topRight,
-                            child: _HeroBalanceChip(
-                              refreshingNumbers: refreshingNumbers,
-                              numberShimmer: numberShimmer,
-                              numberCountUp: numberCountUp,
-                              amount: balance,
-                              currency: context
-                                  .watch<AppSettingsProvider>()
-                                  .currencyLabel(language),
-                              onTap: () => Navigator.push(
-                                context,
-                                pageRoute(const BillingScreen()),
+                        if (!context
+                            .watch<AppSettingsProvider>()
+                            .paymentsHidden)
+                          Flexible(
+                            child: Align(
+                              alignment: Alignment.topRight,
+                              child: _HeroBalanceChip(
+                                refreshingNumbers: refreshingNumbers,
+                                numberShimmer: numberShimmer,
+                                numberCountUp: numberCountUp,
+                                amount: balance,
+                                currency: context
+                                    .watch<AppSettingsProvider>()
+                                    .currencyLabel(language),
+                                onTap: () => Navigator.push(
+                                  context,
+                                  pageRoute(const BillingScreen()),
+                                ),
                               ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),

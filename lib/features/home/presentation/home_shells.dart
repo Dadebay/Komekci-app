@@ -105,6 +105,10 @@ class _MasterEntryGateState extends State<MasterEntryGate>
 
   @override
   Widget build(BuildContext context) {
+    // With payments hidden there is no way to pay, so nobody is held here.
+    if (context.watch<AppSettingsProvider>().paymentsHidden) {
+      return const MasterHome();
+    }
     final billing = _billing;
     if (billing != null) {
       return billing.permitsMasterEntry

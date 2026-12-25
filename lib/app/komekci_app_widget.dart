@@ -186,9 +186,21 @@ class _KomekciView extends StatefulWidget {
 }
 
 class _KomekciViewState extends State<_KomekciView> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    // Apps stay in the background for days; pick up a server-side switch.
+    _lifecycle = AppLifecycleListener(
+      onResume: context.read<AppSettingsProvider>().loadSimplePayment,
+    );
     // The refresh token was rejected: the session is gone, so leave whatever
     // signed-in screen is open and ask for the phone number again.
     context.read<AuthProvider>().onSessionLost = () {

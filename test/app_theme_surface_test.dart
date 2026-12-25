@@ -8,6 +8,9 @@ import 'package:komekci/features/app/application/app_settings_provider.dart';
 
 class _SettingsRepository extends SettingsRepository {
   @override
+  Future<bool> fetchSimplePayment() async => false;
+
+  @override
   Future<AppSettings> fetchPublic({String locale = 'tk'}) async =>
       AppSettings.fromJson({
         'themes': [

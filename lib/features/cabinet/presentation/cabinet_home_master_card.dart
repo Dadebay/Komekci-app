@@ -77,76 +77,78 @@ class _MasterCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            Divider(color: _softLine(tokens), height: 1),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: tokens.accent.withValues(alpha: .1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: AppIcon(
-                    Icons.account_balance_wallet_outlined,
-                    color: tokens.accent,
-                    size: 18,
-                  ),
-                ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        AppStrings.cabinetBalance.select(language),
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: tokens.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$balance ${context.watch<AppSettingsProvider>().currencyLabel(language)}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () => Navigator.push(
-                    context,
-                    pageRoute(
-                      const MasterSubscriptionScreen(onboarding: false),
-                    ),
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 9,
-                    ),
+            if (!context.watch<AppSettingsProvider>().paymentsHidden) ...[
+              const SizedBox(height: 14),
+              Divider(color: _softLine(tokens), height: 1),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: tokens.textPrimary,
-                      borderRadius: BorderRadius.circular(20),
+                      color: tokens.accent.withValues(alpha: .1),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Text(
-                      AppStrings.cabinetTopUp.select(language),
-                      style: TextStyle(
-                        color: tokens.surface,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
+                    child: AppIcon(
+                      Icons.account_balance_wallet_outlined,
+                      color: tokens.accent,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppStrings.cabinetBalance.select(language),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: tokens.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$balance ${context.watch<AppSettingsProvider>().currencyLabel(language)}',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.push(
+                      context,
+                      pageRoute(
+                        const MasterSubscriptionScreen(onboarding: false),
+                      ),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.textPrimary,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        AppStrings.cabinetTopUp.select(language),
+                        style: TextStyle(
+                          color: tokens.surface,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

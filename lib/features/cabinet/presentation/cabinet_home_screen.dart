@@ -25,6 +25,7 @@ class _CabinetScreenState extends State<CabinetScreen> {
     final language = context.watch<LanguageProvider>().language;
     final tokens = context.appTokens;
     final pendingRequests = context.watch<ConnectionRequestsProvider>().count;
+    final paymentsHidden = context.watch<AppSettingsProvider>().paymentsHidden;
     final entries = <(IconData, String, Widget)>[
       (
         Icons.person_outline,
@@ -46,11 +47,12 @@ class _CabinetScreenState extends State<CabinetScreen> {
         AppStrings.cabinetClientMessages.select(language),
         const ClientNotifyScreen(),
       ),
-      (
-        Icons.account_balance_wallet_outlined,
-        AppStrings.cabinetBillingSubscription.select(language),
-        const BillingScreen(),
-      ),
+      if (!paymentsHidden)
+        (
+          Icons.account_balance_wallet_outlined,
+          AppStrings.cabinetBillingSubscription.select(language),
+          const BillingScreen(),
+        ),
       (
         Icons.person_add_alt_1_outlined,
         AppStrings.requestsConnectionRequests.select(language),
@@ -119,7 +121,7 @@ class _CabinetScreenState extends State<CabinetScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            const _SubscriptionDaysCard(),
+            if (!paymentsHidden) const _SubscriptionDaysCard(),
             const SizedBox(height: 8),
             ...List.generate(entries.length, (index) {
               final entry = entries[index];
@@ -140,7 +142,7 @@ class _CabinetScreenState extends State<CabinetScreen> {
                 onTap: () => _confirmSwitchToClient(context),
               ),
             const SizedBox(height: 14),
-            _SubscriptionNotice(),
+            if (!paymentsHidden) _SubscriptionNotice(),
             SizedBox(
               width: double.infinity,
               height: 50,
